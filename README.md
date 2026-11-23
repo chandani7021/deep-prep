@@ -25,6 +25,8 @@ Settings → Online backup → paste a GitHub token with only the `gist` scope. 
 the backup is found automatically; the newest copy wins. The gist file (`deep-prep-progress.json`) has the same format
 as an exported backup, so you can download it and import it anywhere. You can also export a backup file from Settings.
 
+For architecture, data model, algorithms and design decisions, see **[docs/TECHNICAL.md](docs/TECHNICAL.md)**.
+
 ## Run locally
 
 ```bash
