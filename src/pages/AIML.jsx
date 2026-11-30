@@ -3,12 +3,14 @@ import { celebrate, planPosition, useStore } from '../store.jsx'
 import { Check, Progress, Ring } from '../components/ui.jsx'
 import TopicGrid from '../components/TopicGrid.jsx'
 import ModuleList from '../components/Modules.jsx'
+import { labelFor } from '../data/curriculum.js'
 import EditableLink from '../components/EditableLink.jsx'
 
 export default function AIML({ go }) {
   const { state, act } = useStore()
-  const { week, plan } = planPosition(state.profile)
-  const pw = (id) => plan.firstWeek[id]
+  const pos = planPosition(state.profile, state)
+  const week = pos.week
+  const pw = (id) => (pos.weekOf(id) < 999 ? pos.weekOf(id) : null)
   const all = AI_SECTIONS.flatMap((s) => s.topics)
   const done = all.filter(([id]) => state.aiTopics[id]).length
   const projDone = PROJECT_MILESTONES.filter((m) => state.project[m.id]).length
@@ -59,7 +61,7 @@ export default function AIML({ go }) {
                 onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleMilestone(m) } }}>
                 <Check on={on} small />
                 <div style={{ flex: 1 }}><div className="ci-text">{m.label}</div></div>
-                {pw(m.id) && <span className="small" style={{ color: pw(m.id) === week ? 'var(--glow)' : 'var(--dim)' }}>Week {pw(m.id)}</span>}
+                {labelFor(pos, m.id) && <span className="small" style={{ color: pw(m.id) === week ? 'var(--glow)' : 'var(--dim)' }}>{labelFor(pos, m.id)}</span>}
               </div>
             )
           })}

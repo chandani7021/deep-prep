@@ -1,23 +1,97 @@
 import { useState } from 'react'
 import { TRACKS } from '../data/content.js'
-import { AREAS, MAX_DAYS, MIN_DAYS, PLAN_PRESETS, ROLES, WEEKLY_HOURS_OPTIONS, clampDays, planLoad } from '../data/curriculum.js'
+import { AREAS, CURRICULUM, MAX_DAYS, MIN_DAYS, PLAN_PRESETS, ROLES, WEEKLY_HOURS_OPTIONS, RECOMMENDED_ORDER, areaHours, clampDays, modulesFor, orderTracks, planLoad, whenLabel } from '../data/curriculum.js'
 import { LANGUAGES } from '../data/areas-extra.js'
 import PlanLoad from '../components/PlanLoad.jsx'
 import { addDays, celebrate, planPosition, prettyDate, useStore } from '../store.jsx'
 import { Check, Ring } from '../components/ui.jsx'
-import { ModuleBody } from '../components/Modules.jsx'
+import { ModuleBody, ModuleDoneButton } from '../components/Modules.jsx'
 
-export default function Roadmap() {
+export default function Roadmap({ go }) {
+  const { state } = useStore()
+  const pos = planPosition(state.profile, state)
+  if (pos.pace === 'self') {
+    return (
+      <div className="page">
+        <div className="row">
+          <div style={{ flex: 1, minWidth: 240 }}>
+            <h1>Your path, at your own pace</h1>
+            <p className="muted">No deadline. Work through one module at a time and mark it done when you are comfortable; the next one then becomes current. If something is hard, stay on it as long as you need.</p>
+          </div>
+          <Ring value={pos.done / Math.max(1, pos.total)} size={76} label={`${pos.done}/${pos.total}`} />
+        </div>
+        <PlanSetup go={go} />
+        <PathView pos={pos} />
+      </div>
+    )
+  }
+  return <CalendarRoadmap pos={pos} go={go} />
+}
+
+/** Areas in order, each with its modules: done, current, or up next. */
+function PathView({ pos }) {
+  const { state } = useStore()
+  const weekly = state.profile.weeklyHours || 22
+  const stretch = !!state.profile.dsaStretch
+  return (
+    <section className="panel">
+      <div className="panel-head"><div><h2>{pos.sequence ? 'Your path, one area at a time' : 'Your areas'}</h2><p className="muted small">{pos.sequence ? 'You work on the area marked “Now”. When its modules are done, the next area starts. Finished areas stay fresh with short reviews.' : 'You work on every area in parallel, one module each.'}</p></div></div>
+      <ol className="path">
+        {pos.tracks.map((t, i) => {
+          const mods = modulesFor(t, stretch)
+          const doneN = mods.filter((m) => state.moduleDone?.[m.id]).length
+          const now = pos.active.includes(t)
+          const finished = doneN === mods.length
+          const weeks = Math.max(1, Math.round(areaHours(t, stretch) / (pos.sequence ? weekly : Math.max(1, weekly / pos.tracks.length))))
+          return (
+            <li key={t} className={`stage ${now ? 'now' : ''} ${finished ? 'finished' : ''}`}>
+              <details open={now}>
+                <summary>
+                  <span className="stage-n">{finished ? '✓' : i + 1}</span>
+                  <span style={{ flex: 1 }}>
+                    <strong style={{ color: TRACKS[t].color }}>{TRACKS[t].name}</strong>
+                    <span className="small dim"> · {doneN}/{mods.length} modules · about {weeks} week{weeks === 1 ? '' : 's'} at {weekly} h/week</span>
+                  </span>
+                  {now && <span className="chip must">Now</span>}
+                  {finished && <span className="chip easy">Done</span>}
+                </summary>
+                <div className="stage-mods">
+                  {mods.map((m) => {
+                    const st = whenLabel(pos, t, m.id)
+                    return (
+                      <details key={m.id} className={`module ${st === 'Current' ? 'current' : ''}`} open={st === 'Current'}>
+                        <summary>
+                          <span className="module-n">{state.moduleDone?.[m.id] ? '✓' : '·'}</span>
+                          <span className="module-title">{m.title}</span>
+                          <span className="small dim">{st} · ~{m.hours} h</span>
+                        </summary>
+                        <ModuleBody m={m} />
+                        <div className="row" style={{ paddingLeft: 38, marginTop: 6 }}><ModuleDoneButton module={m} /></div>
+                      </details>
+                    )
+                  })}
+                </div>
+              </details>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+function CalendarRoadmap({ pos, go }) {
   const { state, act } = useStore()
-  const pos = planPosition(state.profile)
   const { plan } = pos
-  const KEYS = plan.tracks
-  const weekDone = (n) => KEYS.filter((k) => state.weeks[n]?.goals?.[k]).length
+  // Areas that have work in a given week (all of them when mixed; one block at a time in a path).
+  const keysOf = (n) => plan.tracks.filter((k) => (plan.weeks[n - 1]?.items[k] || []).length)
+  const weekDone = (n) => keysOf(n).filter((k) => state.weeks[n]?.goals?.[k]).length
   const total = plan.weeks.reduce((a, w) => a + weekDone(w.n), 0)
+  const slots = plan.weeks.reduce((a, w) => a + keysOf(w.n).length, 0)
 
   const toggle = (n, k) => {
     const was = !!state.weeks[n]?.goals?.[k]
-    const allAfter = !was && KEYS.every((x) => x === k || state.weeks[n]?.goals?.[x])
+    const allAfter = !was && keysOf(n).every((x) => x === k || state.weeks[n]?.goals?.[x])
     act((s) => {
       const w = (s.weeks[n] ||= { goals: {}, reflection: '' })
       w.goals[k] = !was
@@ -32,10 +106,12 @@ export default function Roadmap() {
           <h1>Your {plan.days}-day roadmap</h1>
           <p className="muted">{plan.totalWeeks} weeks · {prettyDate(state.profile.startDate)} → {prettyDate(addDays(state.profile.startDate, plan.days - 1), { month: 'short', day: 'numeric', year: 'numeric' })}. Open a week’s area for topics, practice and resources; tick it when the week’s goal is done. Finishing every area in a week earns a bonus.</p>
         </div>
-        <Ring value={total / Math.max(1, plan.weeks.length * KEYS.length)} size={76} />
+        <Ring value={total / Math.max(1, slots)} size={76} />
       </div>
 
-      <PlanSetup />
+      <PlanSetup go={go} />
+
+      {pos.sequence && <PathView pos={pos} />}
 
       <div className="month-tabs">
         {plan.phases.map((ph) => (
@@ -59,12 +135,12 @@ export default function Roadmap() {
               <div>
                 <div className="week-n">{w.n}</div>
                 <div className="small dim">{prettyDate(start)}</div>
-                <div className="small muted" style={{ marginTop: 4 }}>{weekDone(w.n)}/{KEYS.length}</div>
+                <div className="small muted" style={{ marginTop: 4 }}>{weekDone(w.n)}/{keysOf(w.n).length}</div>
                 {w.review && <div className="small" style={{ color: 'var(--glow)', marginTop: 4 }}>Review</div>}
               </div>
               <div>
                 <div className="week-goals">
-                  {KEYS.map((k) => {
+                  {keysOf(w.n).map((k) => {
                     const on = !!state.weeks[w.n]?.goals?.[k]
                     const items = w.items[k] || []
                     return (
@@ -109,7 +185,7 @@ export default function Roadmap() {
   )
 }
 
-function PlanSetup() {
+function PlanSetup({ go }) {
   const { state, act, toast } = useStore()
   const p = state.profile
   const [custom, setCustom] = useState(String(p.planDays))
@@ -121,11 +197,27 @@ function PlanSetup() {
   const toggleArea = (id) => {
     const on = p.tracks.includes(id)
     if (on && p.tracks.length === 1) { toast('Keep at least one area in your plan'); return }
-    act((s) => { s.profile.tracks = on ? s.profile.tracks.filter((t) => t !== id) : [...s.profile.tracks, id] })
+    act((s) => {
+      if (on) { s.profile.tracks = s.profile.tracks.filter((t) => t !== id); return }
+      // In a path, a new area goes where the recommended order puts it; your own order is kept otherwise.
+      const rank = (t) => RECOMMENDED_ORDER.indexOf(t)
+      const at = s.profile.tracks.findIndex((t) => rank(t) > rank(id))
+      s.profile.tracks = s.profile.order === 'sequence' && at >= 0 ? [...s.profile.tracks.slice(0, at), id, ...s.profile.tracks.slice(at)] : [...s.profile.tracks, id]
+    })
   }
+  const move = (i, dir) => act((s) => {
+    const t = [...s.profile.tracks]
+    const j = i + dir
+    if (j < 0 || j >= t.length) return
+    ;[t[i], t[j]] = [t[j], t[i]]
+    s.profile.tracks = t
+  })
+  const sequence = p.order === 'sequence'
+  const self = p.pace === 'self'
   const pickRole = (r) => {
-    const days = planLoad({ ...p, tracks: r.tracks }).recommendedDays
-    act((s) => { s.profile.role = r.id; s.profile.tracks = [...r.tracks]; s.profile.language = r.language; s.profile.planDays = days })
+    const tracks = sequence ? [...r.path] : [...r.tracks]
+    const days = planLoad({ ...p, tracks }).recommendedDays
+    act((s) => { s.profile.role = r.id; s.profile.tracks = tracks; s.profile.language = r.language; s.profile.planDays = days })
     setCustom(String(days))
     toast(`${r.name} plan: ${days} days at ${p.weeklyHours || 22} h/week`)
   }
@@ -135,9 +227,56 @@ function PlanSetup() {
     <details className="panel" open={!p.planSet}>
       <summary style={{ cursor: 'pointer' }}>
         <h2 style={{ display: 'inline' }}>Plan setup</h2>
-        <span className="muted small"> · {role ? `${role.name} · ` : ''}{p.planDays} days · {p.tracks.length} area{p.tracks.length === 1 ? '' : 's'} · {p.weeklyHours || 22} h/week</span>
+        <span className="muted small"> · {role ? `${role.name} · ` : ''}{self ? 'own pace' : `${p.planDays} days`} · {sequence ? 'one area at a time' : `${p.tracks.length} area${p.tracks.length === 1 ? '' : 's'} together`} · {p.weeklyHours || 22} h/week</span>
       </summary>
       <div className="plan-setup" style={{ marginTop: 14 }}>
+        <div className="banner" style={{ margin: 0 }}>
+          <span style={{ fontSize: 20 }} aria-hidden="true">🧭</span>
+          <span style={{ flex: 1 }} className="small">Not sure what to pick, or feeling overwhelmed? The guided start asks four simple questions and sets everything up.</span>
+          <button className="btn sm primary" onClick={() => go('start')}>Guided start</button>
+        </div>
+
+        <div className="row" style={{ gap: 20, alignItems: 'flex-start' }}>
+          <div>
+            <span className="label">How do you want to learn?</span>
+            <div className="seg" role="group" aria-label="Order">
+              <button aria-pressed={sequence} onClick={() => act((s) => { s.profile.order = 'sequence'; s.profile.tracks = orderTracks(s.profile.tracks) })}>One area at a time</button>
+              <button aria-pressed={!sequence} onClick={() => act((s) => { s.profile.order = 'mixed' })}>Several areas each week</button>
+            </div>
+          </div>
+          <div>
+            <span className="label">Deadline?</span>
+            <div className="seg" role="group" aria-label="Pace">
+              <button aria-pressed={self} onClick={() => act((s) => { s.profile.pace = 'self' })}>My own pace</button>
+              <button aria-pressed={!self} onClick={() => act((s) => { s.profile.pace = 'calendar' })}>Fixed number of days</button>
+            </div>
+          </div>
+          <div>
+            <span className="label">View</span>
+            <div className="seg" role="group" aria-label="View">
+              <button aria-pressed={!!p.calm} onClick={() => act((s) => { s.profile.calm = true })}>Calm</button>
+              <button aria-pressed={!p.calm} onClick={() => act((s) => { s.profile.calm = false })}>Full</button>
+            </div>
+          </div>
+        </div>
+        <p className="small dim" style={{ marginTop: -6 }}>One area at a time + own pace is the least overwhelming: you only ever see one thing to work on. Calm view hides extra panels and pages until you need them.</p>
+
+        {sequence && (
+          <div>
+            <span className="label">Your path (top first). Reorder if you like.</span>
+            <ol className="path-order">
+              {p.tracks.map((t, i) => (
+                <li key={t}>
+                  <span style={{ color: TRACKS[t].color, fontWeight: 600, flex: 1 }}>{i + 1}. {TRACKS[t].name}</span>
+                  <span className="small dim">{modulesFor(t, !!p.dsaStretch).length} modules · ~{areaHours(t, !!p.dsaStretch)} h</span>
+                  <button className="btn icon ghost" aria-label={`Move ${TRACKS[t].name} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+                  <button className="btn icon ghost" aria-label={`Move ${TRACKS[t].name} down`} disabled={i === p.tracks.length - 1} onClick={() => move(i, 1)}>↓</button>
+                </li>
+              ))}
+            </ol>
+            <p className="small dim">Suggested order: coding first (asked almost everywhere), then the building blocks (language, LLD, SQL), then your specialty and system design, and finally behavioral prep and the job search.</p>
+          </div>
+        )}
         <div>
           <span className="label">Which role are you preparing for?</span>
           <div className="area-grid">
@@ -169,7 +308,7 @@ function PlanSetup() {
           )}
         </div>
 
-        <div>
+        {!self && <div>
           <span className="label">How many days do you want to prepare?</span>
           <div className="preset-row">
             {PLAN_PRESETS.map((d) => (
@@ -183,7 +322,7 @@ function PlanSetup() {
             </label>
           </div>
           <p className="small dim" style={{ marginTop: 6 }}>{MIN_DAYS}–{MAX_DAYS} days. Shorter plans pack more modules into each week; longer ones give each module more time. Plans of 6+ weeks end with a review week.</p>
-        </div>
+        </div>}
 
         <label style={{ maxWidth: 260 }}>
           <span className="label">Day 1</span>

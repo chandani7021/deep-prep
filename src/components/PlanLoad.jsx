@@ -12,6 +12,17 @@ const TEXT = {
 export default function PlanLoad({ compact = false }) {
   const { state, act } = useStore()
   const load = planLoad(state.profile)
+  if (state.profile.pace === 'self') {
+    const weeks = Math.ceil(load.neededDays / 7)
+    return (
+      <div className="plan-load" style={{ borderColor: 'var(--ok)' }}>
+        <div className="row" style={{ gap: 10 }}>
+          <span className="chip" style={{ color: 'var(--ok)', border: '1px solid' }}>Own pace</span>
+          <span className="small">~{load.contentHours} h of content. At {load.weekly} h/week that is about <strong>{weeks} weeks</strong>, but there is no deadline: take longer on anything hard.</span>
+        </div>
+      </div>
+    )
+  }
   const [label, color, advice] = TEXT[load.status]
   const pct = Math.min(100, Math.round(100 / Math.max(load.ratio, 0.01)))
 

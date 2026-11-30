@@ -5,18 +5,19 @@ import { planPosition, useStore } from '../store.jsx'
 import { Ring } from '../components/ui.jsx'
 import TopicGrid from '../components/TopicGrid.jsx'
 import EditableLink from '../components/EditableLink.jsx'
-import { weeksLabel } from '../components/Modules.jsx'
+import { FeelsHard, ModuleDoneButton, weeksLabel } from '../components/Modules.jsx'
 
 /** Generic page for the topic-based areas: Language, LLD, SQL, Frontend, Mobile, Getting hired. */
 export default function Area({ track, go }) {
   const { state, act } = useStore()
-  const { week, plan } = planPosition(state.profile)
+  const pos = planPosition(state.profile, state)
+  const { week } = pos
   const area = AREAS.find((a) => a.id === track)
-  const inPlan = plan.tracks.includes(track)
+  const inPlan = pos.tracks.includes(track)
   const mods = CURRICULUM[track]
   const all = mods.flatMap((m) => m.topics)
   const done = all.filter(([id]) => state.areaTopics?.[id]).length
-  const current = new Set((plan.weeks[week - 1]?.items[track] || []).map((x) => x.module.id))
+  const current = new Set((pos.current[track] || []).map((x) => x.module.id))
   const lang = LANGUAGES[state.profile.language] || LANGUAGES.python
   const color = TRACKS[track].color
 
@@ -53,12 +54,13 @@ export default function Area({ track, go }) {
             <div className="panel-head">
               <div>
                 <h2>{i + 1}. {m.title}</h2>
-                <p className="muted small">{inPlan ? weeksLabel(plan, track, m.id) : 'Not scheduled'}{current.has(m.id) ? ' · this week' : ''} · ~{m.hours} h · {m.outcome}</p>
+                <p className="muted small">{inPlan ? weeksLabel(pos, track, m.id) : 'Not scheduled'}{current.has(m.id) && pos.pace !== 'self' ? ' · this week' : ''} · ~{m.hours} h · {m.outcome}</p>
               </div>
               <span className="chip">{d}/{m.topics.length}</span>
             </div>
             <TopicGrid topics={m.topics} storeKey="areaTopics" xp={10} />
             <p className="small" style={{ marginTop: 12 }}><strong>Practice:</strong> {m.practice}</p>
+            {inPlan && <div className="row" style={{ marginTop: 8 }}><ModuleDoneButton module={m} />{current.has(m.id) && <FeelsHard module={m} track={track} />}</div>}
             {(m.links.length > 0 || track === 'lang') && (
               <div className="module-links" style={{ marginTop: 8 }}>
                 {(m.links.length ? m.links : lang.links.slice(0, 3)).map(([title, url]) => <EditableLink key={url} href={url} className="small" iconSize={11}>{title}</EditableLink>)}

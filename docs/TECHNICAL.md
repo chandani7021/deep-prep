@@ -1,6 +1,6 @@
 # Deep Prep: technical overview
 
-This document describes what Deep Prep is, why it is built the way it is, and how each part works. Every number below comes from the code in this repository (as of commit `0cc50cf`, November 2026). Diagrams are written in [Mermaid](https://mermaid.js.org/) and render on GitHub; in VS Code, install a Mermaid preview extension to see them.
+This document describes what Deep Prep is, why it is built the way it is, and how each part works. Every number below comes from the code in this repository (December 2026). Diagrams are written in [Mermaid](https://mermaid.js.org/) and render on GitHub; in VS Code, install a Mermaid preview extension to see them.
 
 ---
 
@@ -18,7 +18,8 @@ Deep Prep is a single-page web app for preparing for software engineering interv
 | System design | 20 building blocks, 16 practice designs |
 | Library | 92 curated resources in 14 categories |
 | Role presets | 7 (backend, frontend, full-stack, mobile, ML/AI, DevOps/SRE, generalist) |
-| Plan length | 14 to 365 days (presets 30, 45, 60, 90, 120, 180) |
+| Plan length | 14 to 365 days (presets 30, 45, 60, 90, 120, 180), or no deadline (own pace) |
+| Learning styles | Several areas each week, or one area at a time in a recommended order; fixed days or own pace; calm or full view |
 | Readiness benchmarks | 17 |
 | Practice round types | 8 (explain a solution, coding, system design, behavioral, LLD, SQL, frontend, product sense) |
 | Badges / depth levels | 31 badges, 10 levels (Shoreline → Challenger Deep at 18,000 m) |
@@ -255,6 +256,30 @@ Recommended lengths for each role preset (computed by `planLoad`):
 | DevOps / SRE | 320 h | 210 days | 119 days | 91 days |
 | ML / AI | 326 h | 217 days | 126 days | 91 days |
 
+### Learning styles: for people who feel overwhelmed
+
+Most people preparing for interviews feel overwhelmed by how much there is to learn. The app answers that with three independent choices (stored in `profile.order`, `profile.pace`, `profile.calm`), and a **guided start** (`src/pages/Start.jsx`) that asks four plain questions and defaults to the least overwhelming setup:
+
+| Choice | Options | Effect |
+|---|---|---|
+| How to learn (`order`) | **One area at a time** (`sequence`) · Several areas each week (`mixed`) | One at a time gives each area a block of weeks (calendar) or makes it the only active area until its modules are done (own pace). Finished areas get a 15-minute "Keep DSA fresh" review and Sunday re-solves. |
+| Deadline (`pace`) | **My own pace** (`self`) · Fixed number of days (`calendar`) | Own pace: you move to the next module only when you mark the current one done (`state.moduleDone`); nothing is late. Calendar: dates decide the week. |
+| View (`calm`) | **Calm** · Full | Calm hides the activity log, "Next up" and review panels on Today, and shows only Today, My path, Practice, the current area, Library and Settings in the sidebar ("More pages…" reveals the rest). |
+
+```mermaid
+flowchart LR
+  Q1[What are you preparing for?<br/>7 roles or 'not sure'] --> Q2[How much to take on?<br/>one area · 2–3 areas · everything]
+  Q2 --> Q3[Deadline?<br/>own pace · fixed days]
+  Q3 --> Q4[Hours per week<br/>5 to 30]
+  Q4 --> Plan[Your path + first step<br/>calm view on]
+```
+
+**Recommended order** (`RECOMMENDED_ORDER`, reorderable): coding first (DSA, asked almost everywhere), then building blocks (Language, LLD, SQL), then specialty (Frontend, Mobile, AI/ML, DevOps) and System design, and finally Product thinking, Fundamentals/behavioral and Getting hired. Each role preset has its own path; for example backend is DSA → Language → LLD → SQL → System design → Fundamentals → Getting hired, and frontend starts with Language (JavaScript) → Frontend → DSA.
+
+In calendar mode with one area at a time, `buildPlan(days, tracks, stretch, sequence = true)` gives each area a contiguous block of weeks in proportion to its content (for 90 days with DSA, System design and LLD: weeks 1–5, 6–9 and 10–12, then a review week). In own-pace mode `positionFor` computes the current module per area from `moduleDone`, and exposes the same helpers (`active`, `current`, `weekOf`, `status`) so every page works the same in both modes.
+
+**When something feels hard:** every current module has a "This feels hard" button with concrete steps: take more time (in calendar mode, add a week to the plan or switch to own pace with one click), shrink today to one topic, go back to a gentler resource, explain what you do understand out loud, and rest.
+
 ---
 
 ## 7. How a day works
@@ -263,7 +288,7 @@ Recommended lengths for each role preset (computed by `planLoad`):
 
 | Day | Tasks |
 |---|---|
-| Monday–Friday | DSA problems (60 min) + 2 study blocks + explain one solution out loud (5 min) |
+| Monday–Friday | DSA problems (60 min) + 2 study blocks + explain one solution out loud (5 min). **DSA only:** learn the pattern (30) + problems (60) + explain (5). **One other area only:** study (≈60) + hands-on practice (45) + explain today's topic (5), plus "Keep DSA fresh" (15) if DSA is already done. **Path finished:** one practice interview a day. |
 | Saturday | Timed DSA (3 problems, 90 min) + a design round (system, frontend or mobile, 90 min) + a build (machine coding, a UI component, AI project or DevOps lab, 120 min) |
 | Sunday | Re-solve reviews (60) + weekly review (60) + catch-up (60) + stay current (20) |
 

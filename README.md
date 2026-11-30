@@ -5,6 +5,7 @@ Every bit of work takes you deeper: XP is measured in metres, levels go from the
 
 ## What's inside
 
+- **Guided start**: four plain questions (role or “not sure”, how much to take on, deadline or own pace, hours per week) that set up a simple plan with one clear first step. Learn one area at a time (e.g. DSA only, or DSA → System design → LLD), at your own pace, in a calm view.
 - **Today**: day X of your plan, daily tasks (weekday / Saturday / Sunday schedules), next problems picked for you, review queue, 90-day dive log, reflection.
 - **Roadmap**: plan setup with role presets (backend, frontend, full-stack, mobile, ML/AI, DevOps/SRE, generalist), hours per week, interview language, a load check that says whether the plan fits (and the length that would), start date, areas, phases, and a week-by-week plan where each area's module has topics, practice and the best resources.
 - **Practice**: explain a solution out loud (speech-to-text, 2-minute timer), mock rounds for every interview type with phases and interviewer follow-ups, instant offline feedback, and optional AI feedback / a live AI interviewer using your own key: Groq or Google Gemini (free tiers) or Anthropic Claude. Keys stay in the browser and are never synced.

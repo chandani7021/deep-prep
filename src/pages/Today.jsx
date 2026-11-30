@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, ExternalLink, ListChecks, Play, Plus, Trash2 } from 'lucide-react'
 import { QUOTES, RESOURCES, SD_PROBLEMS, AI_SECTIONS, TRACKS, tasksForDay } from '../data/content.js'
-import { CURRICULUM, planLoad } from '../data/curriculum.js'
+import { CURRICULUM, modulesFor, planLoad } from '../data/curriculum.js'
 import { PATTERNS, lcUrl } from '../data/problems.js'
 import { addDays, celebrate, dayKey, dueReviews, parseKey, planPosition, prettyDate, problemActions, streakInfo, useStore } from '../store.jsx'
 import { Check, DiffChip, DiveLog } from '../components/ui.jsx'
@@ -13,9 +13,9 @@ export default function Today({ go }) {
   const { state, act } = useStore()
   const focus = useFocus()
   const today = dayKey()
-  const pos = planPosition(state.profile)
-  const week = pos.plan.weeks[pos.week - 1]
-  const tasks = tasksForDay(new Date(), pos.plan.tracks, state.profile.weeklyHours || 22)
+  const pos = planPosition(state.profile, state)
+  const calm = !!state.profile.calm
+  const tasks = tasksForDay(new Date(), pos.active, state.profile.weeklyHours || 22, pos.tracks)
   const load = planLoad(state.profile)
   const day = state.days[today] || { tasks: {}, custom: [] }
   const doneCount = tasks.filter((t) => day.tasks[t.id]).length
@@ -36,7 +36,7 @@ export default function Today({ go }) {
     const k = addDays(today, -i)
     if (k < state.profile.startDate) break
     const d = state.days[k] || {}
-    for (const t of tasksForDay(parseKey(k), pos.plan.tracks, state.profile.weeklyHours || 22)) {
+    for (const t of tasksForDay(parseKey(k), pos.active, state.profile.weeklyHours || 22, pos.tracks)) {
       if (NO_CARRY.has(t.id) || d.tasks?.[t.id] || d.moved?.[t.id] || d.skipped?.[t.id]) continue
       leftovers.push({ from: k, task: t })
     }
@@ -115,9 +115,11 @@ export default function Today({ go }) {
     <div className="page">
       <section className="hero">
         <div>
-          <div className="hero-day">{pos.finished ? 'Done' : `Day ${pos.day}`}<small>of {pos.totalDays}</small></div>
+          <div className="hero-day">{pos.pace === 'self' ? (pos.finished ? 'Path done' : `Day ${pos.day}`) : pos.finished ? 'Done' : `Day ${pos.day}`}{pos.pace === 'self' ? <small>at your pace</small> : <small>of {pos.totalDays}</small>}</div>
           <p className="hero-sub">
-            Week {pos.week} of {pos.plan.totalWeeks}, {pos.phaseName.toLowerCase()} phase. {pos.daysLeft} days left.
+            {pos.pace === 'self'
+              ? `${pos.done} of ${pos.total} modules done${pos.active.length ? `. Now: ${pos.active.map((t) => TRACKS[t].name).join(', ')}` : ''}. No deadline: move on when you are ready.`
+              : `Week ${pos.week} of ${pos.plan.totalWeeks}, ${pos.phaseName.toLowerCase()} phase. ${pos.daysLeft} days left.`}
             {state.profile.name ? ` Keep going, ${state.profile.name}.` : ''}
           </p>
           <p className="hero-quote">{quote}</p>
@@ -132,14 +134,14 @@ export default function Today({ go }) {
       </section>
 
       {!state.profile.planSet && (
-        <div className="banner">
-          <span style={{ fontSize: 22 }} aria-hidden="true">🗺️</span>
-          <span style={{ flex: 1 }}>Choose how many days you want to prepare and which areas to include. Your weekly modules and daily tasks follow that plan.</span>
-          <button className="btn primary" onClick={() => go('roadmap')}>Set up my plan</button>
+        <div className="banner start-banner">
+          <span style={{ fontSize: 26 }} aria-hidden="true">🧭</span>
+          <span style={{ flex: 1 }}><strong>New here, or not sure where to start?</strong><br /><span className="small">Answer 4 quick questions and get a simple plan with one clear first step. You can start with a single area, like DSA only.</span></span>
+          <button className="btn primary" onClick={() => go('start')}>Start here (2 minutes)</button>
         </div>
       )}
 
-      {state.profile.planSet && load.status === 'overloaded' && (
+      {state.profile.planSet && pos.pace !== 'self' && load.status === 'overloaded' && (
         <div className="banner">
           <span style={{ fontSize: 22 }} aria-hidden="true">⚖️</span>
           <span style={{ flex: 1 }}>Your plan has more content than time: it needs about {load.neededDays} days at {load.weekly} h/week, but it is {load.days} days long.</span>
@@ -215,31 +217,19 @@ export default function Today({ go }) {
             </form>
           </section>
 
-          <NextUp pos={pos} go={go} />
-          <ReviewQueue />
+          {!calm && <NextUp pos={pos} go={go} />}
+          {!calm && <ReviewQueue />}
         </div>
 
         <div className="stack">
-          <section className="panel">
-            <div className="panel-head"><h2>Dive log</h2><span className="muted small">{pos.totalDays} days</span></div>
-            <DiveLog />
-          </section>
+          <FocusNow pos={pos} go={go} />
 
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Week {week.n} focus{week.review ? ' · review' : ''}</h2>
-              <button className="btn sm ghost" onClick={() => go('roadmap')}>Roadmap</button>
-            </div>
-            {pos.plan.tracks.map((k) => (
-              <div key={k} style={{ display: 'grid', gridTemplateColumns: '108px 1fr', gap: 10, padding: '7px 0', borderTop: '1px solid var(--line)' }}>
-                <span className="small" style={{ color: TRACKS[k].color, fontWeight: 600 }}>{TRACKS[k].name}</span>
-                <span className="small">
-                  {(week.items[k] || []).map((x) => x.module.title + (x.parts > 1 ? ` (${x.part}/${x.parts})` : '')).join(' + ')}
-                  {(week.items[k] || [])[0]?.module.practice && <span className="muted" style={{ display: 'block' }}>{week.items[k][0].module.practice}</span>}
-                </span>
-              </div>
-            ))}
-          </section>
+          {!calm && (
+            <section className="panel">
+              <div className="panel-head"><h2>Dive log</h2><span className="muted small">{pos.totalDays ? `${pos.totalDays} days` : 'last 12 weeks'}</span></div>
+              <DiveLog />
+            </section>
+          )}
 
           <section className="panel">
             <div className="panel-head"><h2>One-line reflection</h2></div>
@@ -252,15 +242,49 @@ export default function Today({ go }) {
   )
 }
 
+/** What you are working on right now, and where it sits in your path. */
+function FocusNow({ pos, go }) {
+  const { state } = useStore()
+  const PAGE = { dsa: 'dsa', sd: 'system-design', ai: 'ai-ml', ops: 'devops', product: 'product', fund: 'fundamentals', lang: 'language', lld: 'lld', sql: 'sql', fe: 'frontend', mobile: 'mobile', career: 'career' }
+  const rest = pos.tracks.filter((t) => !pos.active.includes(t))
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>{pos.pace === 'self' ? 'Your focus now' : `Week ${pos.week} focus`}</h2>
+        <button className="btn sm ghost" onClick={() => go('roadmap')}>{pos.sequence || pos.pace === 'self' ? 'My path' : 'Roadmap'}</button>
+      </div>
+      {!pos.active.length && <p className="small">Every module in your path is done. Practise interviews and run the Readiness check.</p>}
+      {pos.active.map((k) => {
+        const items = pos.current[k] || []
+        const mods = modulesFor(k, !!state.profile.dsaStretch)
+        const doneN = mods.filter((m) => state.moduleDone?.[m.id]).length
+        return (
+          <button key={k} className="focus-row" onClick={() => go(PAGE[k])}>
+            <span className="small" style={{ color: TRACKS[k].color, fontWeight: 700 }}>{TRACKS[k].name}</span>
+            <span className="small">
+              {items.map((x) => x.module.title + (x.parts > 1 ? ` (${x.part}/${x.parts})` : '')).join(' + ')}
+              {items[0]?.module.practice && <span className="muted" style={{ display: 'block' }}>{items[0].module.practice}</span>}
+              <span className="dim" style={{ display: 'block' }}>{doneN} of {mods.length} modules marked done</span>
+            </span>
+          </button>
+        )
+      })}
+      {pos.sequence && rest.length > 0 && (
+        <p className="small dim" style={{ marginTop: 8 }}>Path: {pos.tracks.map((t) => (pos.active.includes(t) ? `▶ ${TRACKS[t].name}` : TRACKS[t].name)).join(' → ')}</p>
+      )}
+    </section>
+  )
+}
+
 function NextUp({ pos, go }) {
-  const { week, plan } = pos
+  const { week } = pos
   const { state, act } = useStore()
   const pa = problemActions(act)
   const isDone = (slug) => state.problems[slug]?.status && state.problems[slug].status !== 'todo'
 
-  const wk = (id) => plan.firstWeek[id] || 999
-  const has = (t) => plan.tracks.includes(t)
-  const next = todaysProblems(state, plan, week).filter((p) => !p.done).map((p) => ({ ...p, pattern: p.pattern.name }))
+  const wk = (id) => pos.weekOf(id)
+  const has = (t) => pos.active.includes(t)
+  const next = todaysProblems(state, pos).filter((p) => !p.done).map((p) => ({ ...p, pattern: p.pattern.name }))
 
   const sd = has('sd') && (SD_PROBLEMS.find((p) => wk(p.id) <= week && !(state.sdProblems[p.id]?.count > 0)) || SD_PROBLEMS.find((p) => !(state.sdProblems[p.id]?.count > 0)))
   const aiTopic = has('ai') && AI_SECTIONS.flatMap((s) => s.topics.map(([id, name]) => ({ id, name, section: s.name }))).find((t) => !state.aiTopics[t.id])

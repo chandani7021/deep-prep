@@ -521,11 +521,19 @@ export const LANGUAGES = {
 // Role presets
 // ---------------------------------------------------------------------------
 export const ROLES = [
-  { id: 'backend', name: 'Backend engineer', language: 'java', tracks: ['dsa', 'sd', 'lang', 'lld', 'sql', 'fund', 'career'], optional: ['ops', 'product', 'ai'], note: 'Coding + system design carry the loop; SQL, LLD and language depth are common extra rounds.' },
-  { id: 'frontend', name: 'Frontend engineer', language: 'javascript', tracks: ['dsa', 'fe', 'lang', 'fund', 'career'], optional: ['product', 'sd'], note: 'JavaScript depth, building components and frontend system design matter more than hard DSA.' },
-  { id: 'fullstack', name: 'Full-stack engineer', language: 'javascript', tracks: ['dsa', 'sd', 'fe', 'sql', 'lang', 'career'], optional: ['ops', 'product', 'lld'], note: 'Breadth: a backend design round and a frontend build round are both likely.' },
-  { id: 'mobile', name: 'Mobile engineer', language: 'kotlin', tracks: ['dsa', 'mobile', 'lang', 'lld', 'fund', 'career'], optional: ['sd', 'product'], note: 'Platform depth and mobile system design; switch the language to Swift for iOS.' },
-  { id: 'ml', name: 'ML / AI engineer', language: 'python', tracks: ['dsa', 'ai', 'sd', 'lang', 'sql', 'career'], optional: ['ops', 'product'], note: 'ML fundamentals, LLM apps with evals, and ML system design, plus standard coding rounds.' },
-  { id: 'devops', name: 'DevOps / platform / SRE', language: 'go', tracks: ['ops', 'sd', 'lang', 'fund', 'dsa', 'career'], optional: ['sql', 'lld'], note: 'Infrastructure, reliability and debugging go deepest; coding rounds are usually lighter.' },
-  { id: 'generalist', name: 'Generalist / new grad', language: 'python', tracks: ['dsa', 'fund', 'lang', 'lld', 'sd', 'career'], optional: ['product', 'sql'], note: 'Strong DSA and CS fundamentals first; system design at a basic level.' },
+  { id: 'backend', name: 'Backend engineer', language: 'java', tracks: ['dsa', 'sd', 'lang', 'lld', 'sql', 'fund', 'career'], path: ['dsa', 'lang', 'lld', 'sql', 'sd', 'fund', 'career'], optional: ['ops', 'product', 'ai'], note: 'Coding + system design carry the loop; SQL, LLD and language depth are common extra rounds.' },
+  { id: 'frontend', name: 'Frontend engineer', language: 'javascript', tracks: ['dsa', 'fe', 'lang', 'fund', 'career'], path: ['lang', 'fe', 'dsa', 'fund', 'career'], optional: ['product', 'sd'], note: 'JavaScript depth, building components and frontend system design matter more than hard DSA.' },
+  { id: 'fullstack', name: 'Full-stack engineer', language: 'javascript', tracks: ['dsa', 'sd', 'fe', 'sql', 'lang', 'career'], path: ['dsa', 'lang', 'fe', 'sql', 'sd', 'career'], optional: ['ops', 'product', 'lld'], note: 'Breadth: a backend design round and a frontend build round are both likely.' },
+  { id: 'mobile', name: 'Mobile engineer', language: 'kotlin', tracks: ['dsa', 'mobile', 'lang', 'lld', 'fund', 'career'], path: ['lang', 'mobile', 'dsa', 'lld', 'fund', 'career'], optional: ['sd', 'product'], note: 'Platform depth and mobile system design; switch the language to Swift for iOS.' },
+  { id: 'ml', name: 'ML / AI engineer', language: 'python', tracks: ['dsa', 'ai', 'sd', 'lang', 'sql', 'career'], path: ['dsa', 'lang', 'ai', 'sql', 'sd', 'career'], optional: ['ops', 'product'], note: 'ML fundamentals, LLM apps with evals, and ML system design, plus standard coding rounds.' },
+  { id: 'devops', name: 'DevOps / platform / SRE', language: 'go', tracks: ['ops', 'sd', 'lang', 'fund', 'dsa', 'career'], path: ['lang', 'ops', 'sd', 'fund', 'dsa', 'career'], optional: ['sql', 'lld'], note: 'Infrastructure, reliability and debugging go deepest; coding rounds are usually lighter.' },
+  { id: 'generalist', name: 'Generalist / new grad', language: 'python', tracks: ['dsa', 'fund', 'lang', 'lld', 'sd', 'career'], path: ['dsa', 'lang', 'fund', 'lld', 'sd', 'career'], optional: ['product', 'sql'], note: 'Strong DSA and CS fundamentals first; system design at a basic level.' },
 ]
+
+/**
+ * Default order when you study one area at a time: coding first (asked almost everywhere),
+ * then the building blocks (language, LLD, SQL), then your specialty and design,
+ * and finish with behavioral prep and the job search.
+ */
+export const RECOMMENDED_ORDER = ['dsa', 'lang', 'lld', 'sql', 'fe', 'mobile', 'ai', 'ops', 'sd', 'product', 'fund', 'career']
+export const orderTracks = (tracks) => RECOMMENDED_ORDER.filter((t) => tracks.includes(t))

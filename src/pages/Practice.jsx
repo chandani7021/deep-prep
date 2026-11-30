@@ -78,8 +78,8 @@ function MockSetup() {
 /** One practice round: question → timer + phases → speak/type → feedback. */
 function Session({ kind }) {
   const { state, act } = useStore()
-  const pos = planPosition(state.profile)
-  const [q, setQ] = useState(() => pickQuestion(kind, { plan: pos.plan, week: pos.week, state }))
+  const pos = planPosition(state.profile, state)
+  const [q, setQ] = useState(() => pickQuestion(kind, { pos, state }))
   const speech = useSpeech()
   const [typed, setTyped] = useState('')
   const [running, setRunning] = useState(false)
@@ -114,7 +114,7 @@ function Session({ kind }) {
   }
   const next = () => {
     speech.stop(); speech.reset(); setTyped(''); setRunning(false); setSeconds(0); setResult(null); setAi({ status: 'idle' }); setFollowUps([])
-    setQ(pickQuestion(kind, { plan: pos.plan, week: pos.week, state }, q.text))
+    setQ(pickQuestion(kind, { pos, state }, q.text))
   }
   const askAi = async () => {
     setAi({ status: 'loading' })
@@ -254,7 +254,7 @@ function AiFeedbackView({ fb }) {
 /** Live, turn-by-turn interview with an AI interviewer, then a scorecard. */
 function AiInterview() {
   const { state, act } = useStore()
-  const pos = planPosition(state.profile)
+  const pos = planPosition(state.profile, state)
   const tracks = state.profile.tracks || []
   const kinds = Object.entries(KINDS).filter(([k]) => k !== 'explain')
   const [kind, setKind] = useState(() => (kinds.find(([, v]) => tracks.includes(v.track)) || kinds[0])[0])
@@ -281,7 +281,7 @@ function AiInterview() {
     setStreaming(''); setBusy(false)
   }
   const start = (question) => {
-    const qq = question || pickQuestion(kind, { plan: pos.plan, week: pos.week, state })
+    const qq = question || pickQuestion(kind, { pos, state })
     setQ(qq); setFb(null); setHistory([]); startedAt.current = Date.now()
     const first = [{ role: 'user', content: 'Hi, I am ready to start.' }]
     setHistory(first)

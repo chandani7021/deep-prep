@@ -4,18 +4,19 @@ import { celebrate, planPosition, useStore } from '../store.jsx'
 import { Check, Progress, Ring } from '../components/ui.jsx'
 import TopicGrid from '../components/TopicGrid.jsx'
 import EditableLink from '../components/EditableLink.jsx'
-import { weeksLabel } from '../components/Modules.jsx'
+import { FeelsHard, ModuleDoneButton, weeksLabel } from '../components/Modules.jsx'
 
 export default function DevOps({ go }) {
   const { state, act } = useStore()
-  const { week, plan } = planPosition(state.profile)
-  const inPlan = plan.tracks.includes('ops')
+  const pos = planPosition(state.profile, state)
+  const { week } = pos
+  const inPlan = pos.tracks.includes('ops')
   const mods = CURRICULUM.ops
   const all = mods.flatMap((m) => m.topics)
   const done = all.filter(([id]) => state.opsTopics?.[id]).length
   const project = state.opsProject || {}
   const projDone = OPS_MILESTONES.filter((m) => project[m.id]).length
-  const current = new Set((plan.weeks[week - 1]?.items.ops || []).map((x) => x.module.id))
+  const current = new Set((pos.current.ops || []).map((x) => x.module.id))
 
   const toggleMilestone = (m) => {
     const was = !!project[m.id]
@@ -45,12 +46,13 @@ export default function DevOps({ go }) {
             <div className="panel-head">
               <div>
                 <h2>{i + 1}. {m.title}</h2>
-                <p className="muted small">{inPlan ? weeksLabel(plan, 'ops', m.id) : 'Not scheduled'}{current.has(m.id) ? ' · this week' : ''} · ~{m.hours} h · {m.outcome}</p>
+                <p className="muted small">{inPlan ? weeksLabel(pos, 'ops', m.id) : 'Not scheduled'}{current.has(m.id) && pos.pace !== 'self' ? ' · this week' : ''} · ~{m.hours} h · {m.outcome}</p>
               </div>
               <span className="chip">{d}/{m.topics.length}</span>
             </div>
             <TopicGrid topics={m.topics} storeKey="opsTopics" xp={10} />
             <p className="small" style={{ marginTop: 12 }}><strong>Lab:</strong> {m.practice}</p>
+            {inPlan && <div className="row" style={{ marginTop: 8 }}><ModuleDoneButton module={m} />{current.has(m.id) && <FeelsHard module={m} track={"ops"} />}</div>}
             <div className="module-links" style={{ marginTop: 8 }}>
               {m.links.map(([title, url]) => <EditableLink key={url} href={url} className="small" iconSize={11}>{title}</EditableLink>)}
             </div>
@@ -67,7 +69,7 @@ export default function DevOps({ go }) {
         <div style={{ marginTop: 14, display: 'grid', gap: 8 }}>
           {OPS_MILESTONES.map((m) => {
             const on = !!project[m.id]
-            const w = plan.firstWeek[m.id]
+            const w = pos.weekOf(m.id) < 999 ? pos.weekOf(m.id) : null
             return (
               <div key={m.id} className={`check-item ${on ? 'on' : ''}`} onClick={() => toggleMilestone(m)} role="checkbox" aria-checked={on} tabIndex={0}
                 onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleMilestone(m) } }}>

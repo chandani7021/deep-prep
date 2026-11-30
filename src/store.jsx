@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
 import { LEVELS, OPS_MILESTONES, PROJECT_MILESTONES, STORY_PROMPTS, RESOURCES } from './data/content.js'
-import { AREA_IDS, CURRICULUM, DEFAULT_TRACKS, planFor } from './data/curriculum.js'
+import { AREA_IDS, CURRICULUM, DEFAULT_TRACKS, planFor, positionFor } from './data/curriculum.js'
 import { benchmarksFor } from './data/readiness.js'
 import { PATTERNS, ALL_PROBLEMS } from './data/problems.js'
 import { connect as connectToGist, pull as pullGist, push as pushGist, readGistConfig, writeGistConfig } from './sync.js'
@@ -31,7 +31,7 @@ export const prettyDate = (k, opts = { month: 'short', day: 'numeric' }) => pars
 // ---------------------------------------------------------------- defaults
 const defaultState = () => ({
   version: 1,
-  profile: { name: '', startDate: dayKey(), dailyProblems: 2, dsaMode: 'patterns', planDays: 90, tracks: [...DEFAULT_TRACKS], areasSeen: [...AREA_IDS], planSet: false, role: '', weeklyHours: 22, language: 'python' },
+  profile: { name: '', startDate: dayKey(), dailyProblems: 2, dsaMode: 'patterns', planDays: 90, tracks: [...DEFAULT_TRACKS], areasSeen: [...AREA_IDS], planSet: false, role: '', weeklyHours: 22, language: 'python', order: 'mixed', pace: 'calendar', calm: false },
   xp: 0,
   xpLog: [],
   activity: {}, // dayKey -> xp earned that day
@@ -51,6 +51,7 @@ const defaultState = () => ({
   areaTopics: {}, // topic id -> true, for Language, LLD, SQL, Frontend, Mobile, Getting hired
   readiness: {}, // benchmark id -> { status, date, note }
   practice: [], // interview practice sessions
+  moduleDone: {}, // module id -> date you marked it done (drives own-pace mode)
   linkOverrides: {}, // original url (or res:<id>) -> your replacement link
   stories: {},
   mocks: [],
@@ -118,18 +119,21 @@ export const streakInfo = (state) => {
   return { current, longest, doneToday: on(today), canRepair }
 }
 
-/** Where you are in your plan. Pass state.profile. */
-export const planPosition = (profile) => {
-  const plan = planFor(profile)
+/**
+ * Where you are in your plan. Pass (state.profile, state).
+ * Works for both pacing modes; see positionFor in data/curriculum.js for the shared helpers.
+ */
+export const planPosition = (profile, state) => {
   const day = Math.max(1, diffDays(profile.startDate, dayKey()) + 1)
-  const week = Math.min(plan.totalWeeks, Math.ceil(day / 7))
-  const phase = plan.phaseOf(week)
+  const pos = positionFor(profile, state?.moduleDone || {}, day)
+  if (pos.pace === 'self') return { ...pos, totalDays: null, daysLeft: null, phase: null, phaseName: null }
+  const phase = pos.plan.phaseOf(pos.week)
   return {
-    day, week, phase, plan,
-    phaseName: plan.phases[phase - 1].name,
-    totalDays: plan.days,
-    daysLeft: Math.max(0, plan.days - day + 1),
-    finished: day > plan.days,
+    ...pos,
+    phase,
+    phaseName: pos.plan.phases[phase - 1].name,
+    totalDays: pos.plan.days,
+    daysLeft: Math.max(0, pos.plan.days - day + 1),
   }
 }
 

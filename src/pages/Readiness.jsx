@@ -8,8 +8,8 @@ import PlanLoad from '../components/PlanLoad.jsx'
 
 export default function Readiness({ go }) {
   const { state, act } = useStore()
-  const { plan } = planPosition(state.profile)
-  const list = benchmarksFor(plan.tracks)
+  const pos = planPosition(state.profile, state)
+  const list = benchmarksFor(pos.tracks)
   const r = state.readiness || {}
   const ready = list.filter((b) => r[b.id]?.status === 'ready').length
   const stats = computeStats(state)

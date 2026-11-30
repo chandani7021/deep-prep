@@ -14,7 +14,7 @@
 //   hours           rough effort at the default pace
 // ---------------------------------------------------------------------------
 
-import { EXTRA_AREAS, EXTRA_CURRICULUM, EXTRA_REVIEW, ROLES } from './areas-extra.js'
+import { EXTRA_AREAS, EXTRA_CURRICULUM, EXTRA_REVIEW, RECOMMENDED_ORDER, ROLES, orderTracks } from './areas-extra.js'
 
 const CORE_AREAS = [
   { id: 'dsa', name: 'DSA', blurb: 'Patterns, ~150 LeetCode problems, spaced repetition' },
@@ -29,7 +29,7 @@ export const AREAS = ORDER.map((id) => [...CORE_AREAS, ...EXTRA_AREAS].find((a) 
 export const AREA_IDS = AREAS.map((a) => a.id)
 /** Areas a brand-new plan starts with (the generalist preset). */
 export const DEFAULT_TRACKS = ROLES.find((r) => r.id === 'generalist').tracks
-export { ROLES }
+export { ROLES, RECOMMENDED_ORDER, orderTracks }
 
 const CORE_CURRICULUM = {
   // ------------------------------------------------------------------ DSA
@@ -599,12 +599,17 @@ const cache = new Map()
  */
 /** Modules only included when you opt in (Plan setup → stretch DSA). */
 export const STRETCH_MODULES = ['dsa-13']
-const modulesFor = (track, stretch) => CURRICULUM[track].filter((m) => stretch || !STRETCH_MODULES.includes(m.id))
+export const modulesFor = (track, stretch) => CURRICULUM[track].filter((m) => stretch || !STRETCH_MODULES.includes(m.id))
 
-export function buildPlan(planDays = 90, tracks = DEFAULT_TRACKS, stretch = false) {
+/**
+ * sequence = false: every area runs in parallel, each spread over the whole plan.
+ * sequence = true: one area at a time, in the order given, each getting a block of weeks
+ * in proportion to its content.
+ */
+export function buildPlan(planDays = 90, tracks = DEFAULT_TRACKS, stretch = false, sequence = false) {
   const days = clampDays(planDays)
-  const selected = AREA_IDS.filter((id) => tracks.includes(id))
-  const key = `${days}|${selected.join(',')}|${stretch}`
+  const selected = sequence ? tracks.filter((t, i) => AREA_IDS.includes(t) && tracks.indexOf(t) === i) : AREA_IDS.filter((id) => tracks.includes(id))
+  const key = `${days}|${selected.join(',')}|${stretch}|${sequence}`
   if (cache.has(key)) return cache.get(key)
 
   const totalWeeks = Math.ceil(days / 7)
@@ -613,26 +618,40 @@ export function buildPlan(planDays = 90, tracks = DEFAULT_TRACKS, stretch = fals
   const weeks = Array.from({ length: totalWeeks }, (_, i) => ({ n: i + 1, review: hasReview && i === totalWeeks - 1, items: {} }))
   const firstWeek = {}
 
+  // Which weeks each area occupies: all of them (parallel), or a block sized by content (one at a time).
+  const totalHours = selected.reduce((a, t) => a + areaHours(t, stretch), 0) || 1
+  let cum = 0
+  const ranges = Object.fromEntries(selected.map((t) => {
+    if (!sequence) return [t, [0, contentWeeks]]
+    const from = Math.floor((contentWeeks * cum) / totalHours)
+    cum += areaHours(t, stretch)
+    const to = Math.min(contentWeeks, Math.max(from + 1, Math.floor((contentWeeks * cum) / totalHours)))
+    return [t, [from, to]]
+  }))
+
   for (const track of selected) {
     const mods = modulesFor(track, stretch)
     const M = mods.length
+    const [from, to] = ranges[track]
+    const W = to - from
     // How many weeks each module spans (>= 1 when there are more weeks than modules).
-    for (let w = 1; w <= contentWeeks; w++) {
-      const start = Math.floor(((w - 1) * M) / contentWeeks)
-      const end = Math.max(start + 1, Math.floor((w * M) / contentWeeks))
+    for (let local = 1; local <= W; local++) {
+      const w = from + local
+      const start = Math.floor(((local - 1) * M) / W)
+      const end = Math.max(start + 1, Math.floor((local * M) / W))
       const items = []
       for (let i = start; i < Math.min(end, M); i++) {
         const m = mods[i]
         // part numbering when a module spans several weeks
-        const spanStart = firstWeekOf(i, M, contentWeeks)
-        const spanEnd = lastWeekOf(i, M, contentWeeks)
-        items.push({ module: m, part: w - spanStart + 1, parts: spanEnd - spanStart + 1 })
+        const spanStart = firstWeekOf(i, M, W)
+        const spanEnd = lastWeekOf(i, M, W)
+        items.push({ module: m, part: local - spanStart + 1, parts: spanEnd - spanStart + 1 })
         if (!firstWeek[m.id]) {
           firstWeek[m.id] = w
           for (const ref of [...(m.patterns || []), ...(m.designs || []), ...(m.milestones || [])]) firstWeek[ref] = w
         }
       }
-      weeks[w - 1].items[track] = items
+      if (items.length) weeks[w - 1].items[track] = items
     }
     if (hasReview) weeks[totalWeeks - 1].items[track] = [{ module: { id: `${track}-review`, ...REVIEW[track] }, part: 1, parts: 1 }]
   }
@@ -650,7 +669,7 @@ export function buildPlan(planDays = 90, tracks = DEFAULT_TRACKS, stretch = fals
     return { n: i + 1, name, fromDay, toDay, weeks: ws.map((w) => w.n), goals }
   })
 
-  const plan = { days, totalWeeks, weeks, phases, phaseOf, firstWeek, tracks: selected }
+  const plan = { days, totalWeeks, weeks, phases, phaseOf, firstWeek, tracks: selected, sequence, ranges }
   cache.set(key, plan)
   return plan
 }
@@ -672,7 +691,7 @@ function lastWeekOf(i, M, W) {
   return 1
 }
 
-export const planFor = (profile) => buildPlan(profile?.planDays, profile?.tracks || DEFAULT_TRACKS, !!profile?.dsaStretch)
+export const planFor = (profile) => buildPlan(profile?.planDays, profile?.tracks || DEFAULT_TRACKS, !!profile?.dsaStretch, profile?.order === 'sequence')
 
 // ---------------------------------------------------------------------------
 // Load check: does the content fit the time you have?
@@ -687,6 +706,7 @@ export const areaHours = (track, stretch = false) => (CURRICULUM[track] ? module
 export function planLoad(profile) {
   const tracks = AREA_IDS.filter((t) => (profile?.tracks || DEFAULT_TRACKS).includes(t))
   const weekly = profile?.weeklyHours || DEFAULT_WEEKLY_HOURS
+  const oneAtATime = profile?.order === 'sequence'
   const days = clampDays(profile?.planDays)
   const hasDsa = tracks.includes('dsa')
   const others = tracks.filter((t) => t !== 'dsa')
@@ -694,7 +714,8 @@ export function planLoad(profile) {
   const stretch = !!profile?.dsaStretch
   const dsaHours = hasDsa ? areaHours('dsa', stretch) : 0
   const otherHours = others.reduce((s, t) => s + areaHours(t), 0)
-  const weeksNeeded = Math.max(
+  // One area at a time: all study time goes to the current area, so the total is what matters.
+  const weeksNeeded = oneAtATime ? (dsaHours + otherHours) / weekly : Math.max(
     dsaShare ? dsaHours / (weekly * dsaShare) : 0,
     others.length ? otherHours / (weekly * (1 - dsaShare)) : 0,
   )
@@ -706,8 +727,83 @@ export function planLoad(profile) {
   const status = ratio <= 1.05 ? 'fits' : ratio <= 1.3 ? 'tight' : 'overloaded'
   const perArea = tracks.map((t) => {
     const h = areaHours(t, stretch)
-    const share = t === 'dsa' ? dsaShare : (1 - dsaShare) * (h / (otherHours || 1))
-    return { track: t, hours: h, weeklyHours: +(weekly * share).toFixed(1) }
+    const share = oneAtATime ? 1 : t === 'dsa' ? dsaShare : (1 - dsaShare) * (h / (otherHours || 1))
+    return { track: t, hours: h, weeklyHours: +(weekly * share).toFixed(1), weeks: +(h / (weekly * (share || 1))).toFixed(1) }
   })
-  return { tracks, weekly, days, contentHours, availableHours, neededDays, recommendedDays, ratio, status, perArea }
+  const finishDate = (start) => { const d = new Date(start || Date.now()); d.setDate(d.getDate() + neededDays); return d }
+  return { tracks, weekly, days, contentHours, availableHours, neededDays, recommendedDays, ratio, status, perArea, oneAtATime, finishDate }
+}
+
+// ---------------------------------------------------------------------------
+// Where you are now, for both pacing modes.
+//   pace 'calendar': the plan's dates decide the current week.
+//   pace 'self':     no deadline; you move to the next module when you mark the current one done.
+// Returns the same helpers either way so pages do not care which mode is on:
+//   tracks   all areas in your plan (in path order when one at a time)
+//   active   areas you are working on right now
+//   current  { area: [{ module, part, parts }] } for right now
+//   weekOf   (module / pattern / design / milestone id) -> comparable to `week` (smaller = earlier)
+//   status   (module id) -> 'done' | 'now' | 'later'
+// ---------------------------------------------------------------------------
+export function positionFor(profile, moduleDone = {}, day = 1) {
+  const sequence = profile?.order === 'sequence'
+  const stretch = !!profile?.dsaStretch
+  const raw = (profile?.tracks || DEFAULT_TRACKS).filter((t) => AREA_IDS.includes(t))
+  const tracks = sequence ? raw : AREA_IDS.filter((t) => raw.includes(t))
+
+  if (profile?.pace === 'self') {
+    const cur = {}
+    const refsOf = (m) => [m.id, ...(m.patterns || []), ...(m.designs || []), ...(m.milestones || [])]
+    const where = {}
+    let total = 0
+    let done = 0
+    for (const t of tracks) {
+      const mods = modulesFor(t, stretch)
+      total += mods.length
+      const idx = mods.findIndex((m) => !moduleDone[m.id])
+      done += mods.filter((m) => moduleDone[m.id]).length
+      cur[t] = idx
+      mods.forEach((m, i) => refsOf(m).forEach((r) => { where[r] = { t, i } }))
+    }
+    const remaining = tracks.filter((t) => cur[t] >= 0)
+    const active = sequence ? remaining.slice(0, 1) : remaining
+    const current = Object.fromEntries(tracks.map((t) => [t, active.includes(t) ? [{ module: modulesFor(t, stretch)[cur[t]], part: 1, parts: 1 }] : []]))
+    const status = (id) => {
+      const w = where[id]
+      if (!w) return 'later'
+      if (cur[w.t] < 0 || w.i < cur[w.t]) return 'done'
+      return w.i === cur[w.t] && active.includes(w.t) ? 'now' : 'later'
+    }
+    const weekOf = (id) => ({ done: 0, now: 1, later: 999 }[status(id)])
+    return { pace: 'self', sequence, tracks, active, current, week: 1, weekOf, status, done, total, finished: !remaining.length, day }
+  }
+
+  const plan = buildPlan(profile?.planDays, raw, stretch, sequence)
+  const week = Math.min(plan.totalWeeks, Math.max(1, Math.ceil(day / 7)))
+  const items = plan.weeks[week - 1]?.items || {}
+  const active = plan.tracks.filter((t) => (items[t] || []).length)
+  const current = Object.fromEntries(plan.tracks.map((t) => [t, items[t] || []]))
+  const weekOf = (id) => plan.firstWeek[id] || 999
+  const status = (id) => {
+    if ((items[Object.keys(items).find((t) => items[t].some((x) => x.module.id === id))] || []).length) return 'now'
+    return weekOf(id) < week ? 'done' : 'later'
+  }
+  let total = 0
+  let done = 0
+  for (const t of plan.tracks) for (const m of modulesFor(t, stretch)) { total++; if (moduleDone[m.id]) done++ }
+  return { pace: 'calendar', sequence, tracks: plan.tracks, active, current, week, weekOf, status, done, total, finished: day > plan.days, day, plan }
+}
+
+/** Short label for when a module / pattern / design / milestone happens, in either pacing mode. */
+export const labelFor = (pos, id) => {
+  if (pos.pace === 'self') return { done: 'done', now: 'now', later: 'later' }[pos.status(id)]
+  const w = pos.weekOf(id)
+  return w < 999 ? `week ${w}` : null
+}
+/** Weeks label for a module in calendar mode ("Week 3" / "Weeks 3–4"), or its status in own-pace mode. */
+export const whenLabel = (pos, track, moduleId) => {
+  if (pos.pace === 'self') return { done: 'Done', now: 'Current', later: 'Up next' }[pos.status(moduleId)]
+  const ws = pos.plan.weeks.filter((w) => (w.items[track] || []).some((x) => x.module.id === moduleId)).map((w) => w.n)
+  if (!ws.length) return 'Not scheduled'
+  return ws.length === 1 ? `Week ${ws[0]}` : `Weeks ${ws[0]}–${ws[ws.length - 1]}`
 }

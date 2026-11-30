@@ -499,3 +499,29 @@ details.notes summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .bubble.user { background: rgba(61, 139, 253, 0.18); justify-self: end; }
 
 .provider { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--abyss); }
+
+.focus-row { display: grid; grid-template-columns: 108px 1fr; gap: 10px; width: 100%; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.focus-row:hover .small { color: var(--foam); }
+.feels-hard { display: grid; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--deep-2); border: 1px solid var(--line-strong); width: 100%; }
+
+.path { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.stage { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--deep-2); }
+.stage.now { border-color: var(--signal); box-shadow: inset 3px 0 0 var(--signal); }
+.stage.finished { opacity: 0.75; }
+.stage > details > summary { display: flex; gap: 10px; align-items: center; cursor: pointer; list-style: none; }
+.stage > details > summary::-webkit-details-marker { display: none; }
+.stage-n { font-family: var(--font-display); font-weight: 800; color: var(--dim); min-width: 20px; }
+.stage-mods { margin-top: 8px; }
+.path-order { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 560px; }
+.path-order li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--deep-2); }
+
+.wizard { display: grid; gap: 14px; }
+.wizard h1 { font-size: clamp(26px, 4vw, 36px); }
+.choice-list { display: grid; gap: 8px; }
+.choice { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--deep-2); color: var(--text); font: inherit; cursor: pointer; }
+.choice:hover { border-color: var(--line-strong); }
+.choice.on { border-color: var(--signal); background: rgba(61, 139, 253, 0.14); }
+.first-step { display: grid; gap: 4px; padding: 14px; border-radius: 12px; border: 1px solid var(--ok); background: rgba(95, 224, 195, 0.06); }
+.nav-more { margin-top: 6px; border: 0; background: transparent; color: var(--dim); font: inherit; font-size: 13px; text-align: left; padding: 6px 12px; cursor: pointer; }
+.nav-more:hover { color: var(--text); }
+.start-banner { border-color: var(--signal); }

@@ -4,6 +4,7 @@ import { LANGUAGES } from '../data/areas-extra.js'
 import { PATTERNS, lcUrl } from '../data/problems.js'
 import { celebrate, dayKey, dueReviews, problemActions, useStore } from '../store.jsx'
 import { DiffChip } from './ui.jsx'
+import { FeelsHard, ModuleDoneButton } from './Modules.jsx'
 import EditableLink from './EditableLink.jsx'
 
 // Which page each area lives on, and where its checkable topics are stored.
@@ -24,9 +25,10 @@ const SD_STEPS = [
  * Today's DSA problems: the first N unsolved problems in plan order, plus any you already solved today,
  * so the list stays the same all day instead of moving on as you solve.
  */
-export function todaysProblems(state, plan, week) {
+export function todaysProblems(state, pos) {
   const today = dayKey()
-  const wk = (id) => plan.firstWeek[id] || 999
+  const { week } = pos
+  const wk = (id) => pos.weekOf(id)
   const ordered = [...PATTERNS.filter((p) => wk(p.id) === week), ...PATTERNS.filter((p) => wk(p.id) < week), ...PATTERNS.filter((p) => wk(p.id) > week)]
   const n = state.profile.dailyProblems || 2
   const out = []
@@ -97,6 +99,7 @@ function ModuleDetail({ track, items }) {
         {links.length > 0 && (
           <div className="module-links">{links.map(([title, url]) => <EditableLink key={url} href={url} className="small" iconSize={11}>{title}</EditableLink>)}</div>
         )}
+        {!m.id.endsWith('-review') && <div className="row"><ModuleDoneButton module={m} /><FeelsHard module={m} track={track} /></div>}
       </div>
     )
   })
@@ -106,14 +109,14 @@ function ModuleDetail({ track, items }) {
 export default function TaskDetail({ task, pos, go }) {
   const { state, act } = useStore()
   const pa = problemActions(act)
-  const { plan, week } = pos
-  const items = (t) => plan.weeks[week - 1]?.items[t] || []
-  const wk = (id) => plan.firstWeek[id] || 999
+  const { week } = pos
+  const items = (t) => pos.current[t] || []
+  const wk = (id) => pos.weekOf(id)
   const open = (t, label) => <button className="btn sm" onClick={() => go(PAGE_FOR[t] || t)}>{label || `Open ${TRACKS[t]?.name || t}`}</button>
 
   switch (task.id) {
     case 'dsa': {
-      const list = todaysProblems(state, plan, week)
+      const list = todaysProblems(state, pos)
       const pats = [...new Map(list.map((p) => [p.pattern.id, p.pattern])).values()]
       return (
         <>
@@ -193,7 +196,7 @@ export default function TaskDetail({ task, pos, go }) {
       const t = task.track
       if (t === 'ai') {
         const m = PROJECT_MILESTONES.find((x) => !state.project[x.id])
-        const o = plan.tracks.includes('ops') && OPS_MILESTONES.find((x) => !state.opsProject?.[x.id])
+        const o = pos.tracks.includes('ops') && OPS_MILESTONES.find((x) => !state.opsProject?.[x.id])
         return (
           <>
             {m && <p className="small"><strong>AI project, next milestone:</strong> {m.label}</p>}
@@ -220,6 +223,41 @@ export default function TaskDetail({ task, pos, go }) {
       }
       return (<><ModuleDetail track={t} items={items(t)} />{PAGE_FOR[t] && <div className="row">{open(t)}</div>}</>)
     }
+    case 'pattern': {
+      return (
+        <>
+          <ModuleDetail track="dsa" items={items('dsa')} />
+          <Steps items={['Watch the NeetCode video for the pattern (or read the first linked guide).', 'Write the template for the pattern in your notes, in your own words.', 'Then do today’s problems: they use this pattern.']} />
+        </>
+      )
+    }
+    case 'keepfresh': {
+      const due = dueReviews(state)
+      const solved = Object.entries(state.problems).filter(([, v]) => v.status && v.status !== 'todo').map(([slug]) => slug)
+      const p = due[0] || (solved.length && PATTERNS.flatMap((pt) => pt.problems.map(([slug, title, diff]) => ({ slug, title, diff, url: lcUrl(slug), pattern: pt }))).find((x) => x.slug === solved[(new Date().getDate()) % solved.length]))
+      return p ? (
+        <>
+          <p className="small">Re-solve <EditableLink href={p.url} style={{ fontWeight: 600 }}>{p.title}</EditableLink> from scratch, without looking at your old code. 15 minutes.</p>
+          {due[0] && <div className="row"><button className="btn sm primary" onClick={() => { pa.review(p, true); celebrate() }}>Got it</button><button className="btn sm" onClick={() => pa.review(p, false)}>Struggled</button></div>}
+        </>
+      ) : <p className="small">Solve any one problem from a pattern you have finished.</p>
+    }
+    case 'mock': {
+      return (
+        <>
+          <p className="small">You have finished every module in your path. Now practise under interview conditions.</p>
+          <div className="row"><button className="btn sm primary" onClick={() => go('practice')}>Open Practice</button><button className="btn sm" onClick={() => go('readiness')}>Readiness check</button></div>
+        </>
+      )
+    }
+    case 'explain': {
+      return (
+        <>
+          <Steps items={['Pick one topic you studied today.', 'Explain it out loud in 2–3 minutes as if to a friend: what it is, why it matters, an example.', 'Where you stumbled is what to revisit tomorrow.']} />
+          <div className="row"><button className="btn sm" onClick={() => go('practice')}>Practise with a timer</button></div>
+        </>
+      )
+    }
     case 'review': {
       return (
         <>
@@ -234,7 +272,7 @@ export default function TaskDetail({ task, pos, go }) {
       )
     }
     case 'catchup': {
-      const behind = plan.tracks.filter((t) => !state.weeks[week]?.goals?.[t])
+      const behind = pos.pace === 'self' ? pos.active : pos.tracks.filter((t) => pos.active.includes(t) && !state.weeks[week]?.goals?.[t])
       return (
         <>
           <p className="small">{behind.length ? <>Not yet ticked this week: {behind.map((t) => <span key={t} style={{ color: TRACKS[t].color, fontWeight: 600 }}>{TRACKS[t].name} </span>)}. Spend the hour on the one furthest behind.</> : 'Every area is ticked this week. Use the hour for rest or a fundamentals book.'}</p>

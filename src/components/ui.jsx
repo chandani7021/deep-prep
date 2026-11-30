@@ -50,9 +50,11 @@ export function DiveLog() {
   const { state } = useStore()
   const start = state.profile.startDate
   const today = dayKey()
-  const total = planFor(state.profile).days
+  const self = state.profile.pace === 'self'
+  const total = self ? 84 : planFor(state.profile).days
+  const from = self ? addDays(today, -83) : start
   const cells = Array.from({ length: total }, (_, i) => {
-    const k = addDays(start, i)
+    const k = addDays(from, i)
     const xp = state.activity[k] || 0
     const l = xp === 0 ? 0 : xp < 40 ? 1 : xp < 100 ? 2 : xp < 180 ? 3 : 4
     return { k, l, xp, frozen: state.frozen.includes(k), future: k > today, isToday: k === today }
@@ -64,7 +66,7 @@ export function DiveLog() {
           <span key={c.k}
             className={`dive-cell ${c.frozen ? 'frozen' : ''} ${c.future ? 'future' : ''} ${c.isToday ? 'today' : ''}`}
             data-l={c.l}
-            title={`Day ${i + 1} · ${prettyDate(c.k)} · ${c.frozen ? 'streak freeze' : `${c.xp} m`}`} />
+            title={`${self ? '' : `Day ${i + 1} · `}${prettyDate(c.k)} · ${c.frozen ? 'streak freeze' : `${c.xp} m`}`} />
         ))}
       </div>
       <div className="dive-legend">

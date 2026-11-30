@@ -4,7 +4,7 @@ import { planPosition, useStore } from '../store.jsx'
 import { Ring } from '../components/ui.jsx'
 import TopicGrid from '../components/TopicGrid.jsx'
 import EditableLink from '../components/EditableLink.jsx'
-import { weeksLabel } from '../components/Modules.jsx'
+import { FeelsHard, ModuleDoneButton, weeksLabel } from '../components/Modules.jsx'
 
 const HABITS = [
   ['Before building', 'Ask who it is for, what problem it solves, and how you will know it worked.'],
@@ -16,12 +16,13 @@ const HABITS = [
 
 export default function Product({ go }) {
   const { state } = useStore()
-  const { week, plan } = planPosition(state.profile)
-  const inPlan = plan.tracks.includes('product')
+  const pos = planPosition(state.profile, state)
+  const { week } = pos
+  const inPlan = pos.tracks.includes('product')
   const mods = CURRICULUM.product
   const all = mods.flatMap((m) => m.topics)
   const done = all.filter(([id]) => state.productTopics?.[id]).length
-  const current = new Set((plan.weeks[week - 1]?.items.product || []).map((x) => x.module.id))
+  const current = new Set((pos.current.product || []).map((x) => x.module.id))
 
   return (
     <div className="page">
@@ -51,12 +52,13 @@ export default function Product({ go }) {
             <div className="panel-head">
               <div>
                 <h2>{i + 1}. {m.title}</h2>
-                <p className="muted small">{inPlan ? weeksLabel(plan, 'product', m.id) : 'Not scheduled'}{current.has(m.id) ? ' · this week' : ''} · ~{m.hours} h · {m.outcome}</p>
+                <p className="muted small">{inPlan ? weeksLabel(pos, 'product', m.id) : 'Not scheduled'}{current.has(m.id) && pos.pace !== 'self' ? ' · this week' : ''} · ~{m.hours} h · {m.outcome}</p>
               </div>
               <span className="chip">{d}/{m.topics.length}</span>
             </div>
             <TopicGrid topics={m.topics} storeKey="productTopics" xp={10} />
             <p className="small" style={{ marginTop: 12 }}><strong>Practice:</strong> {m.practice}</p>
+            {inPlan && <div className="row" style={{ marginTop: 8 }}><ModuleDoneButton module={m} />{current.has(m.id) && <FeelsHard module={m} track={"product"} />}</div>}
             <div className="module-links" style={{ marginTop: 8 }}>
               {m.links.map(([title, url]) => <EditableLink key={url} href={url} className="small" iconSize={11}>{title}</EditableLink>)}
             </div>

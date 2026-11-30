@@ -3,6 +3,7 @@ import { SD_PROBLEMS, SD_TOPICS } from '../data/content.js'
 import { celebrate, dayKey, planPosition, prettyDate, useStore } from '../store.jsx'
 import { Check, Ring, Stars } from '../components/ui.jsx'
 import ModuleList from '../components/Modules.jsx'
+import { labelFor } from '../data/curriculum.js'
 
 const FRAMEWORK = [
   ['Clarify users and requirements', 'Who are the users and what problem are we solving? What does success look like (one metric)? Then functional and non-functional: scale, latency, consistency. 5 min.'],
@@ -16,8 +17,9 @@ const FRAMEWORK = [
 
 export default function SystemDesign() {
   const { state, act } = useStore()
-  const { week, plan } = planPosition(state.profile)
-  const pw = (id) => plan.firstWeek[id]
+  const pos = planPosition(state.profile, state)
+  const week = pos.week
+  const pw = (id) => (pos.weekOf(id) < 999 ? pos.weekOf(id) : null)
   const topicsDone = SD_TOPICS.filter((t) => state.sdTopics[t.id]).length
   const designs = SD_PROBLEMS.filter((p) => state.sdProblems[p.id]?.count > 0).length
 
@@ -82,7 +84,7 @@ export default function SystemDesign() {
               <div className="row">
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <div style={{ fontWeight: 600 }}>{p.name}</div>
-                  <div className="small dim">{p.level}{pw(p.id) ? ` · week ${pw(p.id)}` : ''}{pw(p.id) === week ? ' · this week' : ''}{d.last ? ` · last ${prettyDate(d.last)}` : ''}</div>
+                  <div className="small dim">{p.level}{labelFor(pos, p.id) ? ` · ${labelFor(pos, p.id)}` : ''}{pw(p.id) === week && pos.active.includes('sd') && pos.pace !== 'self' ? ' · this week' : ''}{d.last ? ` · last ${prettyDate(d.last)}` : ''}</div>
                 </div>
                 <Stars value={d.rating} onChange={(n) => update(p, { rating: n })} label={`Confidence for ${p.name}`} />
                 <div className="stepper">

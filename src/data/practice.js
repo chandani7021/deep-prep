@@ -35,9 +35,9 @@ const BANK = {
 }
 
 /** Pick a question for a kind. For coding, prefers problems from patterns you have reached. */
-export function pickQuestion(kind, { plan, week, state } = {}, avoid = '') {
+export function pickQuestion(kind, { pos, state } = {}, avoid = '') {
   if (kind === 'coding' || kind === 'explain') {
-    const reached = plan ? PATTERNS.filter((p) => (plan.firstWeek[p.id] || 999) <= week) : PATTERNS
+    const reached = pos ? PATTERNS.filter((p) => pos.weekOf(p.id) <= pos.week) : PATTERNS
     const pool = (reached.length ? reached : PATTERNS).flatMap((p) => p.problems.map(([slug, title, diff]) => ({ slug, title, diff, pattern: p.name, url: lcUrl(slug) })))
     const solved = state ? pool.filter((p) => state.problems[p.slug]?.status && state.problems[p.slug].status !== 'todo') : []
     const src = kind === 'explain' && solved.length ? solved : pool

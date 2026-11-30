@@ -50,17 +50,30 @@ function weekSlots(others, slots) {
 
 const scale = (task, factor) => ({ ...task, mins: Math.max(5, Math.round((task.mins * factor) / 5) * 5) })
 
+const AREA_NAMES = { sd: 'System design', ai: 'AI/ML', ops: 'DevOps', product: 'Product thinking', fund: 'Fundamentals', lang: 'Language', lld: 'LLD', sql: 'SQL', fe: 'Frontend', mobile: 'Mobile', career: 'Getting hired' }
+
 /**
- * Daily tasks for a date, built from the areas in your plan (0 = Sunday ... 6 = Saturday).
- * weeklyHours scales the suggested minutes (22 h/week is the base schedule).
+ * Daily tasks for a date (0 = Sunday ... 6 = Saturday).
+ *   active      areas you are working on right now (all of them, or one at a time)
+ *   weeklyHours scales the suggested minutes (22 h/week is the base schedule)
+ *   path        every area in your plan, so finished areas can be kept fresh
  */
-export const tasksForDay = (date, tracks = ['dsa', 'sd', 'ai', 'ops', 'product', 'fund'], weeklyHours = 22) => {
-  const has = (t) => tracks.includes(t)
+export const tasksForDay = (date, active = ['dsa', 'sd', 'ai', 'ops', 'product', 'fund'], weeklyHours = 22, path = active) => {
+  const has = (t) => active.includes(t)
+  const inPath = (t) => path.includes(t)
   const factor = weeklyHours / 22
   const others = ['sd', 'lang', 'lld', 'sql', 'fe', 'mobile', 'ai', 'ops', 'product', 'fund', 'career'].filter(has)
+  const keepFresh = inPath('dsa') && !has('dsa')
+    ? { id: 'keepfresh', label: 'Keep DSA fresh: 1 review problem', detail: 'A quick re-solve so what you learned earlier does not fade.', xp: 15, track: 'dsa', mins: 15 }
+    : null
   const d = date.getDay()
   let list
-  if (d === 6) {
+  if (!active.length) {
+    // Every module in your path is done: practise and keep things fresh.
+    list = d === 0
+      ? [{ id: 'review', label: 'Weekly review', detail: 'Run the Readiness checks and note what is still weak.', xp: 30, track: 'plan', mins: 45 }]
+      : [{ id: 'mock', label: 'One practice interview', detail: 'Practice page: a mock round or the AI interviewer.', xp: 40, track: 'plan', mins: 45 }, keepFresh].filter(Boolean)
+  } else if (d === 6) {
     const design = has('sd') ? { id: 'design', label: 'Design one full system out loud', detail: 'Requirements → estimates → API → data model → high level → deep dive.', track: 'sd' }
       : has('fe') ? { id: 'design', label: 'Frontend system design out loud', detail: 'Requirements → component architecture → data & state → API → performance.', track: 'fe' }
       : has('mobile') ? { id: 'design', label: 'Mobile system design out loud', detail: 'Requirements → client architecture → API → offline & sync → deep dive.', track: 'mobile' }
@@ -71,26 +84,42 @@ export const tasksForDay = (date, tracks = ['dsa', 'sd', 'ai', 'ops', 'product',
       : has('ai') ? { label: 'AI project work (2 h)', track: 'ai' }
       : has('ops') ? { label: 'DevOps hands-on lab (2 h)', track: 'ops' }
       : has('mobile') ? { label: 'Build on your mobile app (2 h)', track: 'mobile' }
-      : { label: 'Deep dive on your weakest area (2 h)', track: others[0] || 'plan' }
+      : others.length ? { label: `${AREA_NAMES[others[0]]}: deep dive on this week’s module (2 h)`, track: others[0] }
+      : null
     list = [
       has('dsa') && { id: 'timed', label: 'Timed DSA: 3 problems in 90 minutes', detail: 'A LeetCode contest counts too.', xp: 60, track: 'dsa', mins: 90 },
       design && { ...design, xp: 60, mins: 90 },
-      { id: 'deep', ...build, detail: 'The hands-on part of this week’s modules.', xp: 50, mins: 120 },
+      build && { id: 'deep', ...build, detail: 'The hands-on part of this week’s modules.', xp: 50, mins: 120 },
     ].filter(Boolean)
   } else if (d === 0) {
     list = [
-      has('dsa') && { id: 'resolve', label: 'Re-solve problems you got stuck on', detail: 'Clear your review queue first.', xp: 40, track: 'dsa', mins: 60 },
-      { id: 'review', label: 'Weekly review', detail: 'Write what went well and what is weak on the Roadmap page. Every 2–3 weeks, run the Readiness check.', xp: 30, track: 'plan', mins: 60 },
-      { id: 'catchup', label: 'Catch-up (1 h)', detail: 'Whatever is behind. Then take the rest of the day off.', xp: 30, track: has('fund') ? 'fund' : 'plan', mins: 60 },
+      inPath('dsa') && { id: 'resolve', label: 'Re-solve problems you got stuck on', detail: 'Clear your review queue first.', xp: 40, track: 'dsa', mins: has('dsa') ? 60 : 30 },
+      { id: 'review', label: 'Weekly review', detail: 'Note what went well and what is weak. Every 2–3 weeks, run the Readiness check.', xp: 30, track: 'plan', mins: 45 },
+      { id: 'catchup', label: 'Catch-up (1 h)', detail: 'Whatever is behind, or the topic that felt hardest. Then take the rest of the day off.', xp: 30, track: others[0] || 'plan', mins: 60 },
       { id: 'current', label: 'Stay current: 20 minutes of reading', detail: 'Skim one newsletter or the Tech Radar (Library → Stay current). Note one thing worth trying.', xp: 15, track: 'current', mins: 20 },
     ].filter(Boolean)
+  } else if (has('dsa') && !others.length) {
+    // DSA only: learn the pattern, solve problems, explain one.
+    list = [
+      { id: 'pattern', track: 'dsa', label: 'Learn this week’s pattern', detail: 'Watch or read how the pattern works before you start the problems.', xp: 20, mins: 30 },
+      DSA_TASK, TALK_TASK,
+    ]
+  } else if (!has('dsa') && others.length === 1) {
+    // One area only: learn it, practise it, explain it.
+    const t = others[0]
+    list = [
+      { id: t, track: t, ...STUDY_BLOCKS[t] },
+      { id: `${t}-practice`, track: t, label: `${AREA_NAMES[t]}: hands-on practice`, detail: 'Do the practice task from this week’s module.', xp: 30, mins: 45 },
+      { id: 'explain', track: t, label: 'Explain today’s topic out loud (5 min)', detail: 'If you can explain it simply, you understand it.', xp: 10, mins: 5 },
+      keepFresh,
+    ].filter(Boolean)
   } else {
-    // Weekdays: DSA every day, plus study blocks shared across your other areas by how much content each has.
+    // Several areas: DSA every day, plus study blocks shared by how much content each area has.
     const per = has('dsa') ? 2 : 3
     const seq = weekSlots(others, per * 5)
     const today = seq.slice((d - 1) * per, d * per)
     const blocks = today.map((t, i) => ({ id: today.indexOf(t) === i ? t : `${t}-${i}`, track: t, ...STUDY_BLOCKS[t] }))
-    list = [...(has('dsa') ? [DSA_TASK] : []), ...blocks, ...(has('dsa') ? [TALK_TASK] : [])]
+    list = [...(has('dsa') ? [DSA_TASK] : []), ...blocks, ...(has('dsa') ? [TALK_TASK] : [keepFresh].filter(Boolean))]
   }
   return factor === 1 ? list : list.map((t) => scale(t, factor))
 }
