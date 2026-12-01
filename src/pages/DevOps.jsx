@@ -52,7 +52,7 @@ export default function DevOps({ go }) {
             </div>
             <TopicGrid topics={m.topics} storeKey="opsTopics" xp={10} />
             <p className="small" style={{ marginTop: 12 }}><strong>Lab:</strong> {m.practice}</p>
-            {inPlan && <div className="row" style={{ marginTop: 8 }}><ModuleDoneButton module={m} />{current.has(m.id) && <FeelsHard module={m} track={"ops"} />}</div>}
+            {inPlan && <div className="row" style={{ marginTop: 8 }}><ModuleDoneButton module={m} track={"ops"} />{current.has(m.id) && <FeelsHard module={m} track={"ops"} />}</div>}
             <div className="module-links" style={{ marginTop: 8 }}>
               {m.links.map(([title, url]) => <EditableLink key={url} href={url} className="small" iconSize={11}>{title}</EditableLink>)}
             </div>

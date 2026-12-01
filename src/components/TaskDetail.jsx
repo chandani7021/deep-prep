@@ -1,10 +1,10 @@
 import { OPS_MILESTONES, PROJECT_MILESTONES, RESOURCES, SD_PROBLEMS, TRACKS } from '../data/content.js'
-import { CURRICULUM } from '../data/curriculum.js'
+import { CURRICULUM, topicStoreFor } from '../data/curriculum.js'
 import { LANGUAGES } from '../data/areas-extra.js'
 import { PATTERNS, lcUrl } from '../data/problems.js'
 import { celebrate, dayKey, dueReviews, problemActions, useStore } from '../store.jsx'
 import { DiffChip } from './ui.jsx'
-import { FeelsHard, ModuleDoneButton } from './Modules.jsx'
+import { FeelsHard, ModuleDoneButton, TopicChecklist, TopicCount } from './Modules.jsx'
 import EditableLink from './EditableLink.jsx'
 
 // Which page each area lives on, and where its checkable topics are stored.
@@ -74,32 +74,28 @@ function ProblemList({ list }) {
 
 function ModuleDetail({ track, items }) {
   const { state } = useStore()
-  const store = state[TOPIC_STORE[track]] || {}
-  if (!items.length) return <p className="small muted">No module is scheduled for this area this week. Use the time on whatever is behind.</p>
+  const store = state[topicStoreFor(track)] || {}
+  if (!items.length) return <p className="small muted">No module is scheduled for this area right now. Use the time on whatever is behind.</p>
   return items.map(({ module: m, part, parts }) => {
-    const tuple = Array.isArray(m.topics?.[0])
-    const open = tuple ? m.topics.filter(([id]) => !store[id]) : m.topics
-    const focus = tuple ? open.slice(0, 2) : []
+    const open = m.topics.filter(([id]) => !store[id])
+    const focus = open.slice(0, 2)
     const lang = track === 'lang' ? (LANGUAGES[state.profile.language] || LANGUAGES.python) : null
     const links = m.links?.length ? m.links : lang ? lang.links : []
+    const review = m.id.endsWith('-review')
     return (
       <div key={m.id} className="detail-module">
-        <div style={{ fontWeight: 700 }}>{m.title}{parts > 1 ? ` · part ${part} of ${parts}` : ''}</div>
+        <div className="row" style={{ gap: 8 }}>
+          <strong style={{ flex: 1 }}>{m.title}{parts > 1 ? ` · part ${part} of ${parts}` : ''}</strong>
+          {!review && <TopicCount module={m} track={track} />}
+        </div>
         {m.outcome && <p className="small"><strong>Goal:</strong> {m.outcome}</p>}
-        {focus.length > 0 && (
-          <p className="small"><strong>Today, focus on:</strong> {focus.map(([, t]) => t).join('; ')}.</p>
-        )}
-        {m.topics?.length > 0 && (
-          <details className="small">
-            <summary>All topics in this module ({tuple ? `${m.topics.length - open.length}/${m.topics.length} done` : m.topics.length})</summary>
-            <ul className="module-topics">{m.topics.map((t) => { const [id, text] = Array.isArray(t) ? t : [t, t]; return <li key={id} style={tuple && store[id] ? { textDecoration: 'line-through' } : undefined}>{text}</li> })}</ul>
-          </details>
-        )}
+        {!review && focus.length > 0 && <p className="small"><strong>Today, focus on:</strong> {focus.map(([, t]) => t).join('; ')}. Tick each topic when you can explain it.</p>}
+        {review ? <ul className="module-topics">{m.topics.map(([id, t]) => <li key={id}>{t}</li>)}</ul> : <TopicChecklist module={m} track={track} compact />}
         {m.practice && <p className="small"><strong>Do:</strong> {m.practice}</p>}
         {links.length > 0 && (
           <div className="module-links">{links.map(([title, url]) => <EditableLink key={url} href={url} className="small" iconSize={11}>{title}</EditableLink>)}</div>
         )}
-        {!m.id.endsWith('-review') && <div className="row"><ModuleDoneButton module={m} /><FeelsHard module={m} track={track} /></div>}
+        {!review && <div className="row"><ModuleDoneButton module={m} track={track} /><FeelsHard module={m} track={track} /></div>}
       </div>
     )
   })

@@ -525,3 +525,10 @@ details.notes summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .nav-more { margin-top: 6px; border: 0; background: transparent; color: var(--dim); font: inherit; font-size: 13px; text-align: left; padding: 6px 12px; cursor: pointer; }
 .nav-more:hover { color: var(--text); }
 .start-banner { border-color: var(--signal); }
+
+.topic-list { display: grid; gap: 6px; }
+.topic { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--deep-2); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.topic:hover { border-color: var(--line-strong); }
+.topic.on { background: rgba(61, 139, 253, 0.1); }
+.topic.on span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--dim); }
+.topic-list.compact .topic { padding: 6px 8px; }

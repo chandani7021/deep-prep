@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { TRACKS } from '../data/content.js'
-import { AREAS, CURRICULUM, MAX_DAYS, MIN_DAYS, PLAN_PRESETS, ROLES, WEEKLY_HOURS_OPTIONS, RECOMMENDED_ORDER, areaHours, clampDays, modulesFor, orderTracks, planLoad, whenLabel } from '../data/curriculum.js'
+import { AREAS, CURRICULUM, MAX_DAYS, MIN_DAYS, PLAN_PRESETS, ROLES, WEEKLY_HOURS_OPTIONS, RECOMMENDED_ORDER, areaHours, clampDays, isModuleDone, modulesFor, orderTracks, planLoad, whenLabel } from '../data/curriculum.js'
 import { LANGUAGES } from '../data/areas-extra.js'
 import PlanLoad from '../components/PlanLoad.jsx'
 import { addDays, celebrate, planPosition, prettyDate, useStore } from '../store.jsx'
 import { Check, Ring } from '../components/ui.jsx'
-import { ModuleBody, ModuleDoneButton } from '../components/Modules.jsx'
+import { ModuleBody, ModuleDoneButton, TopicCount } from '../components/Modules.jsx'
 
 export default function Roadmap({ go }) {
   const { state } = useStore()
@@ -89,7 +89,7 @@ function PathView({ pos }) {
       <ol className="path">
         {pos.tracks.map((t, i) => {
           const mods = modulesFor(t, stretch)
-          const doneN = mods.filter((m) => state.moduleDone?.[m.id]).length
+          const doneN = mods.filter((m) => isModuleDone(state, t, m)).length
           const now = pos.active.includes(t)
           const finished = doneN === mods.length
           const weeks = Math.max(1, Math.round(areaHours(t, stretch) / Math.max(1, weekly / (pos.sequence ? Math.min(pos.focus || 1, pos.tracks.length) : pos.tracks.length))))
@@ -113,12 +113,13 @@ function PathView({ pos }) {
                     return (
                       <details key={m.id} className={`module ${st === 'Current' ? 'current' : ''}`} open={st === 'Current'}>
                         <summary>
-                          <span className="module-n">{state.moduleDone?.[m.id] ? '✓' : '·'}</span>
+                          <span className="module-n">{isModuleDone(state, t, m) ? '✓' : '·'}</span>
                           <span className="module-title">{m.title}</span>
+                          <TopicCount module={m} track={t} />
                           <span className="small dim">{st} · ~{m.hours} h</span>
                         </summary>
-                        <ModuleBody m={m} />
-                        <div className="row" style={{ paddingLeft: 38, marginTop: 6 }}><ModuleDoneButton module={m} /></div>
+                        <ModuleBody m={m} track={t} />
+                        <div className="row" style={{ paddingLeft: 38, marginTop: 6 }}><ModuleDoneButton module={m} track={t} /></div>
                       </details>
                     )
                   })}
@@ -215,7 +216,7 @@ function CalendarRoadmap({ pos, go }) {
                           <div key={x.module.id}>
                             {items.length > 1 && <p className="small" style={{ fontWeight: 600, padding: '10px 0 0 32px' }}>{x.module.title}</p>}
                             {x.parts > 1 && <p className="small muted" style={{ padding: '8px 0 0 32px' }}>{x.part === 1 ? 'Start this module; it continues next week.' : x.part === x.parts ? 'Finish this module and do the practice.' : 'Keep going: more problems and depth.'}</p>}
-                            <ModuleBody m={x.module} />
+                            <ModuleBody m={x.module} track={x.module.id.endsWith('-review') ? undefined : k} />
                           </div>
                         ))}
                       </details>

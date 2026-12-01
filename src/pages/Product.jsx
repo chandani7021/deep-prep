@@ -58,7 +58,7 @@ export default function Product({ go }) {
             </div>
             <TopicGrid topics={m.topics} storeKey="productTopics" xp={10} />
             <p className="small" style={{ marginTop: 12 }}><strong>Practice:</strong> {m.practice}</p>
-            {inPlan && <div className="row" style={{ marginTop: 8 }}><ModuleDoneButton module={m} />{current.has(m.id) && <FeelsHard module={m} track={"product"} />}</div>}
+            {inPlan && <div className="row" style={{ marginTop: 8 }}><ModuleDoneButton module={m} track={"product"} />{current.has(m.id) && <FeelsHard module={m} track={"product"} />}</div>}
             <div className="module-links" style={{ marginTop: 8 }}>
               {m.links.map(([title, url]) => <EditableLink key={url} href={url} className="small" iconSize={11}>{title}</EditableLink>)}
             </div>

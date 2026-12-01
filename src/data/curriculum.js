@@ -15,6 +15,7 @@
 // ---------------------------------------------------------------------------
 
 import { EXTRA_AREAS, EXTRA_CURRICULUM, EXTRA_REVIEW, RECOMMENDED_ORDER, ROLES, orderTracks } from './areas-extra.js'
+import { SPLIT_IDS, applySplits } from './splits.js'
 
 const CORE_AREAS = [
   { id: 'dsa', name: 'DSA', blurb: 'Patterns, ~150 LeetCode problems, spaced repetition' },
@@ -33,93 +34,143 @@ export { ROLES, RECOMMENDED_ORDER, orderTracks }
 
 const CORE_CURRICULUM = {
   // ------------------------------------------------------------------ DSA
+  // One module per pattern, so each can be tracked and finished on its own.
   dsa: [
     {
-      id: 'dsa-1', title: 'Arrays, hashing & two pointers', hours: 8, patterns: ['arrays-hashing', 'two-pointers'],
-      outcome: 'Reach for a hash map or two pointers within a minute of reading a problem.',
-      topics: ['Hash map / set for O(1) lookup, counting and grouping', 'Frequency counting and bucket sort', 'Opposite-end pointers on sorted input', 'Sort first when order does not matter (3Sum)', 'Big-O of every solution, said out loud'],
-      practice: 'Solve the Arrays & Hashing and Two Pointers problems. Write each solution twice: brute force, then optimal.',
-      links: [['NeetCode: Arrays & Hashing', 'https://neetcode.io/roadmap'], ['Big-O cheat sheet', 'https://www.bigocheatsheet.com/']],
+      id: 'dsa-arrays-hashing', title: 'Arrays & hashing', hours: 5, patterns: ['arrays-hashing'],
+      outcome: 'Reach for a hash map or set within a minute of reading a problem.',
+      topics: ['Hash map / set for O(1) lookup', 'Counting and grouping by a computed key', 'Frequency counting and bucket sort', 'Big-O of every solution, said out loud'],
+      practice: 'Solve the Arrays & Hashing problems. Write each solution twice: brute force, then optimal.',
+      links: [['NeetCode roadmap', 'https://neetcode.io/roadmap'], ['Big-O cheat sheet', 'https://www.bigocheatsheet.com/']],
     },
     {
-      id: 'dsa-2', title: 'Sliding window & stacks', hours: 8, patterns: ['sliding-window', 'stack'],
-      outcome: 'Write the expand/shrink window template and a monotonic stack from memory.',
-      topics: ['Fixed vs variable window', 'Window state with a counter or map', 'Valid-parentheses style stack problems', 'Monotonic stack for next greater / smaller element', 'Stack-based expression evaluation'],
-      practice: 'Solve the Sliding Window and Stack problems. Keep a one-line template for each in your notes.',
-      links: [['Sliding window patterns (LeetCode discuss)', 'https://leetcode.com/discuss/study-guide/1773891/sliding-window-technique-and-question-bank'], ['Tech Interview Handbook: arrays', 'https://www.techinterviewhandbook.org/algorithms/array/']],
+      id: 'dsa-two-pointers', title: 'Two pointers', hours: 3, patterns: ['two-pointers'],
+      outcome: 'Move two pointers toward each other confidently on sorted input.',
+      topics: ['Opposite-end pointers on sorted input', 'Sort first when order does not matter (3Sum)', 'Skipping duplicates without missing answers'],
+      practice: 'Solve the Two Pointers problems. For each, say why moving that pointer is safe.',
+      links: [['Tech Interview Handbook: arrays', 'https://www.techinterviewhandbook.org/algorithms/array/']],
     },
     {
-      id: 'dsa-3', title: 'Binary search & linked lists', hours: 8, patterns: ['binary-search', 'linked-list'],
-      outcome: 'Binary search on the answer, and pointer surgery on lists without bugs.',
-      topics: ['Lower/upper bound template (lo < hi)', 'Binary search on a rotated array', 'Binary search on the answer space', 'Reverse, merge and reorder lists', 'Fast/slow pointers: cycle, middle'],
-      practice: 'Solve the Binary Search and Linked List problems. Draw the pointers on paper for every list problem.',
-      links: [['Binary search template (LeetCode)', 'https://leetcode.com/discuss/study-guide/786126/python-powerful-ultimate-binary-search-template-solved-many-problems'], ['VisuAlgo: linked lists', 'https://visualgo.net/en/list']],
+      id: 'dsa-sliding-window', title: 'Sliding window', hours: 4, patterns: ['sliding-window'],
+      outcome: 'Write the expand/shrink window template from memory.',
+      topics: ['Fixed-size vs variable-size window', 'Expand right, shrink left while invalid', 'Window state with a counter or map'],
+      practice: 'Solve the Sliding Window problems. Keep a one-line template in your notes.',
+      links: [['Sliding window patterns (LeetCode discuss)', 'https://leetcode.com/discuss/study-guide/1773891/sliding-window-technique-and-question-bank']],
     },
     {
-      id: 'dsa-4', title: 'Prefix sums & first timed sessions', hours: 6, patterns: ['prefix-sum'],
-      outcome: 'Solve a medium in 25 minutes under a timer, talking through it.',
-      topics: ['1-D and 2-D prefix sums', 'Prefix sum + hash map (subarray sum = k)', 'Difference arrays for range updates', 'Timed practice: 25 min per medium'],
-      practice: 'Solve the Prefix Sum problems, then do one 90-minute timed set of 3 mixed problems from earlier modules.',
+      id: 'dsa-stack', title: 'Stack & monotonic stack', hours: 4, patterns: ['stack'],
+      outcome: 'Use a stack for matching problems and a monotonic stack for next greater/smaller.',
+      topics: ['Valid-parentheses style matching', 'Monotonic stack for next greater / smaller element', 'Stack-based expression evaluation'],
+      practice: 'Solve the Stack problems. Trace the stack contents on paper for the monotonic ones.',
+      links: [['Tech Interview Handbook: stack', 'https://www.techinterviewhandbook.org/algorithms/stack/']],
+    },
+    {
+      id: 'dsa-binary-search', title: 'Binary search', hours: 4, patterns: ['binary-search'],
+      outcome: 'Binary search on arrays and on the answer space without off-by-one bugs.',
+      topics: ['Lower/upper bound template (lo < hi)', 'Binary search on a rotated array', 'Binary search on the answer space'],
+      practice: 'Solve the Binary Search problems. Write the loop invariant as a comment each time.',
+      links: [['Binary search template (LeetCode)', 'https://leetcode.com/discuss/study-guide/786126/python-powerful-ultimate-binary-search-template-solved-many-problems']],
+    },
+    {
+      id: 'dsa-linked-list', title: 'Linked list & fast/slow pointers', hours: 4, patterns: ['linked-list'],
+      outcome: 'Reverse, merge and reorder lists without losing nodes.',
+      topics: ['Reverse a list (iterative and recursive)', 'Merge and reorder lists with a dummy head', 'Fast/slow pointers: cycle and middle'],
+      practice: 'Solve the Linked List problems. Draw the pointers on paper for every one.',
+      links: [['VisuAlgo: linked lists', 'https://visualgo.net/en/list']],
+    },
+    {
+      id: 'dsa-prefix-sum', title: 'Prefix sums & first timed sessions', hours: 6, patterns: ['prefix-sum'],
+      outcome: 'Use prefix sums for range queries, and solve a medium in 25 minutes under a timer.',
+      topics: ['1-D and 2-D prefix sums', 'Prefix sum + hash map (subarray sum = k)', 'Difference arrays for range updates', 'Timed practice: 25 minutes per medium'],
+      practice: 'Solve the Prefix Sum problems, then one 90-minute timed set of 3 mixed problems.',
       links: [['LeetCode weekly contest', 'https://leetcode.com/contest/']],
     },
     {
-      id: 'dsa-5', title: 'Trees', hours: 10, patterns: ['trees'],
-      outcome: 'Pick DFS vs BFS on purpose and write both recursively and iteratively.',
+      id: 'dsa-trees', title: 'Trees (DFS & BFS)', hours: 10, patterns: ['trees'],
+      outcome: 'Pick DFS or BFS on purpose and write both recursively and iteratively.',
       topics: ['Pre/in/post-order DFS', 'Level-order BFS with a queue', 'Return values up the recursion (height, diameter)', 'BST properties and validation', 'Lowest common ancestor', 'Serialize / deserialize'],
       practice: 'Solve the Trees problems. For three of them, write both the recursive and iterative version.',
       links: [['VisuAlgo: BST', 'https://visualgo.net/en/bst'], ['Tech Interview Handbook: trees', 'https://www.techinterviewhandbook.org/algorithms/tree/']],
     },
     {
-      id: 'dsa-6', title: 'Tries', hours: 4, patterns: ['tries'],
+      id: 'dsa-tries', title: 'Tries', hours: 4, patterns: ['tries'],
       outcome: 'Implement a trie with insert, search and prefix search in 10 minutes.',
       topics: ['Trie node structure (map vs array of 26)', 'Prefix search and autocomplete', 'Trie + DFS (word search II)'],
-      practice: 'Solve the Tries problems. Implement the trie from scratch each time, no copy-paste.',
+      practice: 'Solve the Tries problems. Implement the trie from scratch each time.',
       links: [['Trie (Wikipedia)', 'https://en.wikipedia.org/wiki/Trie']],
     },
     {
-      id: 'dsa-7', title: 'Heaps & top-K', hours: 6, patterns: ['heap'],
+      id: 'dsa-heap', title: 'Heaps & top-K', hours: 6, patterns: ['heap'],
       outcome: 'Know when a heap beats sorting, and use two heaps for running medians.',
-      topics: ['Min-heap vs max-heap (negate in Python)', 'Top-K with a size-K heap', 'Merge K sorted lists', 'Two heaps for the median', 'Scheduling with a heap'],
+      topics: ['Min-heap vs max-heap', 'Top-K with a size-K heap', 'Merge K sorted lists', 'Two heaps for the median', 'Scheduling with a heap'],
       practice: 'Solve the Heap problems. State the time complexity before coding each one.',
       links: [['VisuAlgo: heap', 'https://visualgo.net/en/heap']],
     },
     {
-      id: 'dsa-8', title: 'Backtracking', hours: 8, patterns: ['backtracking'],
-      outcome: 'Write choose/explore/un-choose for subsets, permutations and combinations.',
-      topics: ['Decision tree drawing before coding', 'Subsets, permutations, combinations', 'Pruning and skipping duplicates', 'Grid backtracking (word search, N-Queens)'],
+      id: 'dsa-backtracking', title: 'Backtracking', hours: 8, patterns: ['backtracking'],
+      outcome: 'Write choose / explore / un-choose for subsets, permutations and combinations.',
+      topics: ['Draw the decision tree before coding', 'Subsets, permutations, combinations', 'Pruning and skipping duplicates', 'Grid backtracking (word search, N-Queens)'],
       practice: 'Solve the Backtracking problems. Draw the recursion tree for the first two.',
       links: [['Backtracking template (LeetCode)', 'https://leetcode.com/problems/permutations/solutions/18239/a-general-approach-to-backtracking-questions-in-java-subsets-permutations-combination-sum-palindrome-partioning/']],
     },
     {
-      id: 'dsa-9', title: 'Graphs & union-find', hours: 10, patterns: ['graphs', 'union-find'],
-      outcome: 'Model a problem as a graph and choose BFS, DFS, topo sort or union-find.',
-      topics: ['Adjacency list vs matrix vs grid', 'BFS for shortest path in unweighted graphs', 'DFS for islands / connected components', 'Topological sort (Kahn’s algorithm) and cycle detection', 'Union-find with path compression and union by rank'],
-      practice: 'Solve the Graphs and Union-Find problems. Say which graph type each one is before coding.',
+      id: 'dsa-graphs', title: 'Graphs (BFS/DFS, topological sort)', hours: 6, patterns: ['graphs'],
+      outcome: 'Model a problem as a graph and choose BFS, DFS or topological sort.',
+      topics: ['Adjacency list vs matrix vs grid', 'BFS for shortest path in unweighted graphs', 'DFS for islands / connected components', 'Topological sort (Kahn’s algorithm) and cycle detection'],
+      practice: 'Solve the Graphs problems. Say which graph type each one is before coding.',
       links: [['VisuAlgo: graph traversal', 'https://visualgo.net/en/dfsbfs'], ['Tech Interview Handbook: graphs', 'https://www.techinterviewhandbook.org/algorithms/graph/']],
     },
     {
-      id: 'dsa-10', title: '1-D dynamic programming', hours: 10, patterns: ['dp-1d'],
+      id: 'dsa-union-find', title: 'Union-find', hours: 4, patterns: ['union-find'],
+      outcome: 'Implement union-find with path compression and use it for connectivity.',
+      topics: ['Union-find with path compression and union by rank', 'Counting components and detecting cycles', 'When union-find beats BFS/DFS'],
+      practice: 'Solve the Union-Find problems. Write the class from memory each time.',
+      links: [['CP-Algorithms: disjoint set union', 'https://cp-algorithms.com/data_structures/disjoint_set_union.html']],
+    },
+    {
+      id: 'dsa-dp-1d', title: '1-D dynamic programming', hours: 10, patterns: ['dp-1d'],
       outcome: 'Go from recursion → memoization → bottom-up table on any 1-D DP.',
       topics: ['Define the state and recurrence in words first', 'Top-down memoization', 'Bottom-up tabulation and space optimization', 'Classic shapes: climbing stairs, house robber, LIS, word break'],
-      practice: 'Solve the 1-D DP problems. For each, write the recurrence as a comment before any code.',
+      practice: 'Solve the 1-D DP problems. Write the recurrence as a comment before any code.',
       links: [['DP patterns (LeetCode discuss)', 'https://leetcode.com/discuss/study-guide/458695/dynamic-programming-patterns'], ['MIT 6.006 DP lectures', 'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/']],
     },
     {
-      id: 'dsa-11', title: '2-D DP & greedy', hours: 10, patterns: ['dp-2d', 'greedy'],
-      outcome: 'Handle grid/string DP and justify when greedy is safe.',
-      topics: ['Grid paths and edit distance', 'LCS and knapsack shapes', 'Greedy choice + exchange argument', 'Jump game, gas station style problems'],
-      practice: 'Solve the 2-D DP and Greedy problems. For each greedy one, write why the greedy choice is safe.',
-      links: [['Greedy vs DP (CP-Algorithms)', 'https://cp-algorithms.com/']],
+      id: 'dsa-dp-2d', title: '2-D dynamic programming', hours: 6, patterns: ['dp-2d'],
+      outcome: 'Handle grid and two-string DP tables.',
+      topics: ['Grid paths', 'Edit distance and LCS', 'Knapsack shapes'],
+      practice: 'Solve the 2-D DP problems. Fill the first rows of each table by hand.',
+      links: [['DP patterns (LeetCode discuss)', 'https://leetcode.com/discuss/study-guide/458695/dynamic-programming-patterns']],
     },
     {
-      id: 'dsa-12', title: 'Intervals, bits & weighted graphs', hours: 8, patterns: ['intervals', 'math-bits', 'adv-graphs'],
-      outcome: 'Close the remaining gaps: intervals, bit tricks, Dijkstra and MST.',
-      topics: ['Sort by start, merge / insert intervals', 'Meeting rooms with a heap', 'XOR tricks and bit counting', 'Matrix rotation and spiral order', 'Dijkstra with a heap; Prim / Kruskal for MST'],
-      practice: 'Solve the Intervals, Math & Bits and Weighted Graphs problems, then clear your review queue.',
+      id: 'dsa-greedy', title: 'Greedy', hours: 4, patterns: ['greedy'],
+      outcome: 'Justify when a greedy choice is safe.',
+      topics: ['Greedy choice and the exchange argument', 'Jump game and gas station style problems', 'Greedy vs DP: how to tell'],
+      practice: 'Solve the Greedy problems. For each, write one sentence on why the greedy choice is safe.',
+      links: [['CP-Algorithms', 'https://cp-algorithms.com/']],
+    },
+    {
+      id: 'dsa-intervals', title: 'Intervals', hours: 3, patterns: ['intervals'],
+      outcome: 'Merge, insert and schedule intervals cleanly.',
+      topics: ['Sort by start, then merge', 'Insert an interval', 'Meeting rooms with a heap'],
+      practice: 'Solve the Intervals problems. Draw them on a number line first.',
+      links: [['Tech Interview Handbook: interval', 'https://www.techinterviewhandbook.org/algorithms/interval/']],
+    },
+    {
+      id: 'dsa-math-bits', title: 'Math, matrix & bits', hours: 2, patterns: ['math-bits'],
+      outcome: 'Handle bit tricks and matrix traversal questions.',
+      topics: ['XOR tricks and bit counting', 'Matrix rotation and spiral order', 'Overflow and modular arithmetic basics'],
+      practice: 'Solve the Math, Matrix & Bits problems.',
+      links: [['Tech Interview Handbook: binary', 'https://www.techinterviewhandbook.org/algorithms/binary/']],
+    },
+    {
+      id: 'dsa-weighted-graphs', title: 'Weighted graphs (Dijkstra, MST)', hours: 3, patterns: ['adv-graphs'],
+      outcome: 'Run Dijkstra with a heap and build a minimum spanning tree.',
+      topics: ['Dijkstra with a heap', 'Prim / Kruskal for MST', 'When BFS is enough vs when you need Dijkstra'],
+      practice: 'Solve the Weighted Graphs problems, then clear your review queue.',
       links: [['CP-Algorithms: Dijkstra', 'https://cp-algorithms.com/graph/dijkstra.html']],
     },
     {
-      id: 'dsa-13', title: 'Stretch: volume for top companies', hours: 15,
+      id: 'dsa-stretch', title: 'Stretch: volume for top companies', hours: 15,
       outcome: 'Handle unseen hards and company-style twists. Needed mainly for the most selective companies.',
       topics: ['Extend to the NeetCode 250 list', 'Weekly LeetCode contests for speed under pressure', 'Company-tagged problems for your target companies', 'Advanced topics: segment trees, monotonic deque, bitmask DP (only if targeting top-tier)'],
       practice: 'Add 50–100 problems beyond this list (use “Add your own problem” on the DSA page) and do 4 contests.',
@@ -574,8 +625,55 @@ const REVIEW = {
   fund: { title: 'Final review: rest & confidence', outcome: 'Rested and confident.', topics: ['Skim fundamentals notes', 'Read your STAR stories once', 'Sleep'], practice: 'You did the work.', links: [] },
 }
 
-export const CURRICULUM = { ...CORE_CURRICULUM, ...EXTRA_CURRICULUM }
+// One subject per module: combined modules are split (see splits.js).
+export const CURRICULUM = Object.fromEntries(Object.entries({ ...CORE_CURRICULUM, ...EXTRA_CURRICULUM }).map(([t, mods]) => [t, applySplits(mods)]))
 Object.assign(REVIEW, EXTRA_REVIEW)
+
+// Every topic gets an id so it can be checked off on its own. Topics written as plain text get
+// `<module id>.<n>`; topics that already had ids keep them (so existing progress stays).
+for (const mods of Object.values(CURRICULUM)) {
+  for (const m of mods) m.topics = (m.topics || []).map((t, i) => (Array.isArray(t) ? t : [`${m.id}.${i + 1}`, t]))
+}
+
+/** Where an area's checked topics are stored in your progress. */
+export const TOPIC_STORE = { ops: 'opsTopics', product: 'productTopics' }
+export const topicStoreFor = (track) => TOPIC_STORE[track] || 'areaTopics'
+
+/** { done, total } topics checked in a module. */
+export function moduleTopics(state, track, m) {
+  const store = state[topicStoreFor(track)] || {}
+  return { done: m.topics.filter(([id]) => store[id]).length, total: m.topics.length }
+}
+/** A module is done when you marked it done, or when every one of its topics is checked. */
+export function isModuleDone(state, track, m) {
+  if (state.moduleDone?.[m.id]) return true
+  const { done, total } = moduleTopics(state, track, m)
+  return total > 0 && done === total
+}
+/** { module id: true } for every finished module, for the plan position. */
+export function doneModules(state) {
+  const out = {}
+  for (const [track, mods] of Object.entries(CURRICULUM)) for (const m of mods) if (isModuleDone(state, track, m)) out[m.id] = true
+  return out
+}
+
+/** Old combined DSA modules -> the per-pattern modules that replaced them (for existing progress). */
+export const SPLIT_MODULES = {
+  'dsa-1': ['dsa-arrays-hashing', 'dsa-two-pointers'],
+  'dsa-2': ['dsa-sliding-window', 'dsa-stack'],
+  'dsa-3': ['dsa-binary-search', 'dsa-linked-list'],
+  'dsa-4': ['dsa-prefix-sum'],
+  'dsa-5': ['dsa-trees'],
+  'dsa-6': ['dsa-tries'],
+  'dsa-7': ['dsa-heap'],
+  'dsa-8': ['dsa-backtracking'],
+  'dsa-9': ['dsa-graphs', 'dsa-union-find'],
+  'dsa-10': ['dsa-dp-1d'],
+  'dsa-11': ['dsa-dp-2d', 'dsa-greedy'],
+  'dsa-12': ['dsa-intervals', 'dsa-math-bits', 'dsa-weighted-graphs'],
+  'dsa-13': ['dsa-stretch'],
+  ...SPLIT_IDS,
+}
 
 // ---------------------------------------------------------------------------
 // Plan building
@@ -598,7 +696,7 @@ const cache = new Map()
  * Returns { days, weeks, totalWeeks, phases, firstWeek: {moduleId|patternId|designId|milestoneId: week} }
  */
 /** Modules only included when you opt in (Plan setup → stretch DSA). */
-export const STRETCH_MODULES = ['dsa-13']
+export const STRETCH_MODULES = ['dsa-stretch']
 export const modulesFor = (track, stretch) => CURRICULUM[track].filter((m) => stretch || !STRETCH_MODULES.includes(m.id))
 
 /**

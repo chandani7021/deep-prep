@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
 import { LEVELS, OPS_MILESTONES, PROJECT_MILESTONES, STORY_PROMPTS, RESOURCES } from './data/content.js'
-import { AREA_IDS, CURRICULUM, DEFAULT_TRACKS, planFor, positionFor } from './data/curriculum.js'
+import { AREA_IDS, CURRICULUM, DEFAULT_TRACKS, SPLIT_MODULES, doneModules, planFor, positionFor, topicStoreFor } from './data/curriculum.js'
 import { benchmarksFor } from './data/readiness.js'
 import { PATTERNS, ALL_PROBLEMS } from './data/problems.js'
 import { connect as connectToGist, pull as pullGist, push as pushGist, readGistConfig, writeGistConfig } from './sync.js'
@@ -75,7 +75,25 @@ const normalize = (parsed) => {
   const added = ['product'].filter((a) => !seen.includes(a) && !profile.tracks.includes(a))
   if (added.length) profile.tracks = [...profile.tracks, ...added]
   profile.areasSeen = [...AREA_IDS]
-  return { ...base, ...parsed, profile }
+  // DSA modules were split one-per-pattern: an old combined module marked done marks its parts done.
+  const moduleDone = { ...(parsed.moduleDone || {}) }
+  for (const [old, parts] of Object.entries(SPLIT_MODULES)) {
+    if (moduleDone[old]) { for (const n of parts) moduleDone[n] ||= moduleDone[old]; delete moduleDone[old] }
+  }
+  // A module marked done with the old one-click button (a plain date) gets its topics ticked too,
+  // remembering which ones, so the topic counts match and undo still works.
+  const topicStores = {}
+  for (const [track, mods] of Object.entries(CURRICULUM)) {
+    for (const m of mods) {
+      if (typeof moduleDone[m.id] !== 'string') continue
+      const key = topicStoreFor(track)
+      const store = (topicStores[key] ||= { ...(parsed[key] || {}) })
+      const auto = m.topics.map(([id]) => id).filter((id) => !store[id])
+      for (const id of auto) store[id] = true
+      moduleDone[m.id] = { date: moduleDone[m.id], auto }
+    }
+  }
+  return { ...base, ...parsed, ...topicStores, profile, moduleDone }
 }
 
 const load = () => {
@@ -125,7 +143,7 @@ export const streakInfo = (state) => {
  */
 export const planPosition = (profile, state) => {
   const day = Math.max(1, diffDays(profile.startDate, dayKey()) + 1)
-  const pos = positionFor(profile, state?.moduleDone || {}, day)
+  const pos = positionFor(profile, state ? doneModules(state) : {}, day)
   if (pos.pace === 'self') return { ...pos, totalDays: null, daysLeft: null, phase: null, phaseName: null }
   const phase = pos.plan.phaseOf(pos.week)
   return {

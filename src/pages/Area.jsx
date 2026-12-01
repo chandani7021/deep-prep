@@ -60,7 +60,7 @@ export default function Area({ track, go }) {
             </div>
             <TopicGrid topics={m.topics} storeKey="areaTopics" xp={10} />
             <p className="small" style={{ marginTop: 12 }}><strong>Practice:</strong> {m.practice}</p>
-            {inPlan && <div className="row" style={{ marginTop: 8 }}><ModuleDoneButton module={m} />{current.has(m.id) && <FeelsHard module={m} track={track} />}</div>}
+            {inPlan && <div className="row" style={{ marginTop: 8 }}><ModuleDoneButton module={m} track={track} />{current.has(m.id) && <FeelsHard module={m} track={track} />}</div>}
             {(m.links.length > 0 || track === 'lang') && (
               <div className="module-links" style={{ marginTop: 8 }}>
                 {(m.links.length ? m.links : lang.links.slice(0, 3)).map(([title, url]) => <EditableLink key={url} href={url} className="small" iconSize={11}>{title}</EditableLink>)}

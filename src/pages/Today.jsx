@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, ExternalLink, ListChecks, Play, Plus, Trash2 } from 'lucide-react'
 import { QUOTES, RESOURCES, SD_PROBLEMS, AI_SECTIONS, TRACKS, tasksForDay } from '../data/content.js'
-import { CURRICULUM, modulesFor, planLoad } from '../data/curriculum.js'
+import { CURRICULUM, isModuleDone, modulesFor, planLoad } from '../data/curriculum.js'
 import { PATTERNS, lcUrl } from '../data/problems.js'
 import { addDays, celebrate, dayKey, dueReviews, parseKey, planPosition, prettyDate, problemActions, streakInfo, useStore } from '../store.jsx'
 import { Check, DiffChip, DiveLog } from '../components/ui.jsx'
@@ -257,7 +257,7 @@ function FocusNow({ pos, go }) {
       {pos.active.map((k) => {
         const items = pos.current[k] || []
         const mods = modulesFor(k, !!state.profile.dsaStretch)
-        const doneN = mods.filter((m) => state.moduleDone?.[m.id]).length
+        const doneN = mods.filter((m) => isModuleDone(state, k, m)).length
         return (
           <button key={k} className="focus-row" onClick={() => go(PAGE[k])}>
             <span className="small" style={{ color: TRACKS[k].color, fontWeight: 700 }}>{TRACKS[k].name}</span>

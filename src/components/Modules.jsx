@@ -1,22 +1,53 @@
 import { useState } from 'react'
 import EditableLink from './EditableLink.jsx'
-import { CURRICULUM, whenLabel } from '../data/curriculum.js'
+import { CURRICULUM, isModuleDone, moduleTopics, topicStoreFor, whenLabel } from '../data/curriculum.js'
 import { RESOURCES, TRACKS } from '../data/content.js'
 import { celebrate, dayKey, planPosition, useStore } from '../store.jsx'
+import { Check } from './ui.jsx'
 
-/** The body of one module: outcome, topics, practice, resources. */
-export function ModuleBody({ m }) {
+/**
+ * Each topic of a module with its own checkbox, so you can record exactly what you have covered.
+ * Checking the last one completes the module.
+ */
+export function TopicChecklist({ module: m, track, compact = false }) {
+  const { state, act, toast } = useStore()
+  const key = topicStoreFor(track)
+  const store = state[key] || {}
+  const toggle = (id, text) => {
+    const was = !!store[id]
+    const finishing = !was && m.topics.every(([t]) => t === id || store[t])
+    act((s) => { s[key] ||= {}; if (was) delete s[key][id]; else s[key][id] = true }, { xp: was ? -10 : 10, reason: was ? '' : text })
+    if (finishing) { celebrate(true); toast(`Module done: ${m.title}`) } else if (!was) celebrate()
+  }
+  return (
+    <div className={`topic-list ${compact ? 'compact' : ''}`}>
+      {m.topics.map(([id, text]) => {
+        const on = !!store[id]
+        return (
+          <button key={id} type="button" className={`topic ${on ? 'on' : ''}`} role="checkbox" aria-checked={on} onClick={() => toggle(id, text)}>
+            <Check on={on} small /><span>{text}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** "3/5 topics" for a module. */
+export function TopicCount({ module: m, track }) {
+  const { state } = useStore()
+  const { done, total } = moduleTopics(state, track, m)
+  return <span className="small dim">{done}/{total} topics</span>
+}
+
+/** The body of one module: outcome, topics (checkable when the area is known), practice, resources. */
+export function ModuleBody({ m, track }) {
   return (
     <div className="module-body">
       {m.outcome && <p className="small"><strong>Outcome:</strong> {m.outcome}</p>}
-      {m.topics?.length > 0 && (
-        <ul className="module-topics">
-          {m.topics.map((t) => {
-            const text = Array.isArray(t) ? t[1] : t
-            return <li key={text}>{text}</li>
-          })}
-        </ul>
-      )}
+      {m.topics?.length > 0 && (track ? <TopicChecklist module={m} track={track} /> : (
+        <ul className="module-topics">{m.topics.map(([id, text]) => <li key={id}>{text}</li>)}</ul>
+      ))}
       {m.practice && <p className="small"><strong>Practice:</strong> {m.practice}</p>}
       {m.links?.length > 0 && (
         <div className="module-links">
@@ -32,20 +63,37 @@ export function ModuleBody({ m }) {
 /** Weeks label in calendar mode, or Done / Current / Up next in own-pace mode. */
 export const weeksLabel = (pos, track, moduleId) => whenLabel(pos, track, moduleId)
 
-/** "I've finished this module" toggle. In own-pace mode this is what moves you forward. */
-export function ModuleDoneButton({ module: m, small = true }) {
+/**
+ * "I've finished this module": ticks every remaining topic in one go (remembering which ones),
+ * so undo only unticks those and keeps the topics you checked yourself.
+ * In own-pace mode finishing a module is what moves you forward.
+ */
+export function ModuleDoneButton({ module: m, track, small = true }) {
   const { state, act } = useStore()
-  const done = !!state.moduleDone?.[m.id]
+  const key = topicStoreFor(track)
+  const flag = state.moduleDone?.[m.id]
+  const done = isModuleDone(state, track, m)
   const self = state.profile.pace === 'self'
+  if (done && !flag) return <span className="chip easy">✓ All topics done</span>
   const toggle = (e) => {
     e?.preventDefault(); e?.stopPropagation()
-    act((s) => { s.moduleDone ||= {}; if (done) delete s.moduleDone[m.id]; else s.moduleDone[m.id] = dayKey() },
-      { xp: done ? -50 : 50, reason: done ? '' : `Finished: ${m.title}` })
-    if (!done) celebrate(true)
+    act((s) => {
+      s.moduleDone ||= {}
+      s[key] ||= {}
+      if (flag) {
+        for (const id of flag.auto || []) delete s[key][id]
+        delete s.moduleDone[m.id]
+      } else {
+        const auto = m.topics.map(([id]) => id).filter((id) => !s[key][id])
+        for (const id of auto) s[key][id] = true
+        s.moduleDone[m.id] = { date: dayKey(), auto }
+      }
+    }, { xp: flag ? -50 : 50, reason: flag ? '' : `Finished: ${m.title}` })
+    if (!flag) celebrate(true)
   }
   return (
-    <button type="button" className={`btn ${small ? 'sm' : ''} ${done ? '' : 'primary'}`} onClick={toggle}>
-      {done ? '✓ Done (undo)' : self ? 'I’ve finished this module → next' : 'Mark module done'}
+    <button type="button" className={`btn ${small ? 'sm' : ''} ${flag ? '' : 'primary'}`} onClick={toggle}>
+      {flag ? '✓ Done (undo)' : self ? 'I’ve finished this module → next' : 'Mark whole module done'}
     </button>
   )
 }
@@ -99,12 +147,13 @@ export default function ModuleList({ track, title = 'Your modules' }) {
       {mods.map((m, i) => (
         <details key={m.id} className={`module ${current.has(m.id) ? 'current' : ''}`} open={current.has(m.id)}>
           <summary>
-            <span className="module-n">{state.moduleDone?.[m.id] ? '✓' : i + 1}</span>
+            <span className="module-n">{isModuleDone(state, track, m) ? '✓' : i + 1}</span>
             <span className="module-title">{m.title}</span>
+            <TopicCount module={m} track={track} />
             <span className="small dim">{inPlan ? weeksLabel(pos, track, m.id) : ''}{current.has(m.id) && pos.pace !== 'self' ? ' · this week' : ''}{m.hours ? ` · ~${m.hours} h` : ''}</span>
           </summary>
-          <ModuleBody m={m} />
-          {inPlan && <div className="row" style={{ paddingLeft: 38, marginTop: 6 }}><ModuleDoneButton module={m} />{current.has(m.id) && <FeelsHard module={m} track={track} />}</div>}
+          <ModuleBody m={m} track={track} />
+          {inPlan && <div className="row" style={{ paddingLeft: 38, marginTop: 6 }}><ModuleDoneButton module={m} track={track} />{current.has(m.id) && <FeelsHard module={m} track={track} />}</div>}
         </details>
       ))}
     </section>

@@ -12,8 +12,9 @@ Deep Prep is a single-page web app for preparing for software engineering interv
 |---|---|
 | Type | Static single-page app (no backend) |
 | Areas of study | 12 (DSA, System design, Language, LLD & machine coding, SQL, Frontend, Mobile, AI/ML, DevOps, Product thinking, Fundamentals, Getting hired) |
-| Curriculum modules | 91 across the 12 areas (DSA's 13th module is an opt-in stretch) |
-| Content hours (all areas) | 560 h (DSA 96 core, AI/ML 86, System design 71, DevOps 62, Frontend 43, Fundamentals 37, LLD 35, Language 32, Mobile 32, Product 25, Getting hired 22, SQL 19) |
+| Curriculum modules | 173 across the 12 areas, one subject each (DSA: one per pattern, 19 + an opt-in stretch module) |
+| Checkable topics | 483, each tracked on its own; a module is done when all its topics are ticked or you mark it done |
+| Content hours (all areas) | 572 h (DSA 96 core, AI/ML 87, System design 75, DevOps 63, Frontend 46, Fundamentals 38, LLD 34, Mobile 33, Language 32, Product 25, Getting hired 23, SQL 20) |
 | LeetCode problems | 139 in 19 patterns (26 Easy, 97 Medium, 16 Hard; 133 also on NeetCode 150) |
 | System design | 20 building blocks, 16 practice designs |
 | Library | 92 curated resources in 14 categories |
@@ -248,13 +249,13 @@ Recommended lengths for each role preset (computed by `planLoad`):
 
 | Role | Content | At 12 h/week | At 22 h/week | At 30 h/week |
 |---|---|---|---|---|
-| Frontend | 230 h | 196 days | 98 days | 84 days |
-| Mobile | 254 h | 196 days | 98 days | 84 days |
-| Full-stack | 283 h | 196 days | 105 days | 84 days |
-| Generalist / new grad | 293 h | 196 days | 105 days | 84 days |
-| Backend | 312 h | 203 days | 119 days | 91 days |
-| DevOps / SRE | 320 h | 210 days | 119 days | 91 days |
-| ML / AI | 326 h | 217 days | 126 days | 91 days |
+| Frontend | 235 h | 168 days | 98 days | 77 days |
+| Mobile | 256 h | 168 days | 98 days | 77 days |
+| Full-stack | 292 h | 189 days | 105 days | 84 days |
+| Generalist / new grad | 298 h | 189 days | 112 days | 84 days |
+| Backend | 318 h | 210 days | 119 days | 91 days |
+| DevOps / SRE | 327 h | 217 days | 126 days | 91 days |
+| ML / AI | 333 h | 224 days | 126 days | 98 days |
 
 ### Learning styles: for people who feel overwhelmed
 
@@ -279,6 +280,10 @@ flowchart LR
 In calendar mode with one area at a time, `buildPlan(days, tracks, stretch, sequence = true)` gives each area a contiguous block of weeks in proportion to its content (for 90 days with DSA, System design and LLD: weeks 1–5, 6–9 and 10–12, then a review week). In own-pace mode `positionFor` computes the current module per area from `moduleDone`, and exposes the same helpers (`active`, `current`, `weekOf`, `status`) so every page works the same in both modes.
 
 **When something feels hard:** every current module has a "This feels hard" button with concrete steps: take more time (in calendar mode, add a week to the plan or switch to own pace with one click), shrink today to one topic, go back to a gentler resource, explain what you do understand out loud, and rest.
+
+### One subject per module, every topic tracked
+
+Modules never mix subjects: DSA has one module per pattern, and modules that used to combine subjects (for example "Caching & CDNs" or "Classic LLD problems") are split in `src/data/splits.js` into separate modules, each with its own topics, practice, links and share of the hours. Every topic has an id and its own checkbox (on Today, My path and the area pages), stored in `areaTopics` / `opsTopics` / `productTopics`. A module counts as done when all its topics are ticked or when you press "mark whole module done", which ticks the remaining topics and remembers which ones, so undo only unticks those. Progress on the old combined modules is carried over by `SPLIT_MODULES`.
 
 ---
 
