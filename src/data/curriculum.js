@@ -602,14 +602,29 @@ export const STRETCH_MODULES = ['dsa-13']
 export const modulesFor = (track, stretch) => CURRICULUM[track].filter((m) => stretch || !STRETCH_MODULES.includes(m.id))
 
 /**
+ * Split a path into `k` lanes that run side by side. Areas keep their order; each one goes to the
+ * lane with the least work so far, so the lanes finish at about the same time.
+ */
+export function lanesFor(tracks, k, stretch = false) {
+  const n = Math.max(1, Math.min(k || 1, tracks.length || 1))
+  const lanes = Array.from({ length: n }, () => ({ tracks: [], hours: 0 }))
+  for (const t of tracks) {
+    const lane = lanes.reduce((a, b) => (b.hours < a.hours ? b : a))
+    lane.tracks.push(t)
+    lane.hours += areaHours(t, stretch)
+  }
+  return lanes
+}
+
+/**
  * sequence = false: every area runs in parallel, each spread over the whole plan.
  * sequence = true: one area at a time, in the order given, each getting a block of weeks
  * in proportion to its content.
  */
-export function buildPlan(planDays = 90, tracks = DEFAULT_TRACKS, stretch = false, sequence = false) {
+export function buildPlan(planDays = 90, tracks = DEFAULT_TRACKS, stretch = false, sequence = false, focus = 1) {
   const days = clampDays(planDays)
   const selected = sequence ? tracks.filter((t, i) => AREA_IDS.includes(t) && tracks.indexOf(t) === i) : AREA_IDS.filter((id) => tracks.includes(id))
-  const key = `${days}|${selected.join(',')}|${stretch}|${sequence}`
+  const key = `${days}|${selected.join(',')}|${stretch}|${sequence}|${focus}`
   if (cache.has(key)) return cache.get(key)
 
   const totalWeeks = Math.ceil(days / 7)
@@ -618,16 +633,21 @@ export function buildPlan(planDays = 90, tracks = DEFAULT_TRACKS, stretch = fals
   const weeks = Array.from({ length: totalWeeks }, (_, i) => ({ n: i + 1, review: hasReview && i === totalWeeks - 1, items: {} }))
   const firstWeek = {}
 
-  // Which weeks each area occupies: all of them (parallel), or a block sized by content (one at a time).
-  const totalHours = selected.reduce((a, t) => a + areaHours(t, stretch), 0) || 1
-  let cum = 0
-  const ranges = Object.fromEntries(selected.map((t) => {
-    if (!sequence) return [t, [0, contentWeeks]]
-    const from = Math.floor((contentWeeks * cum) / totalHours)
-    cum += areaHours(t, stretch)
-    const to = Math.min(contentWeeks, Math.max(from + 1, Math.floor((contentWeeks * cum) / totalHours)))
-    return [t, [from, to]]
-  }))
+  // Which weeks each area occupies: all of them (parallel), or a block sized by content within its lane
+  // (one lane = one area at a time; 2–3 lanes = that many areas at the same time).
+  const ranges = {}
+  if (!sequence) for (const t of selected) ranges[t] = [0, contentWeeks]
+  else {
+    for (const lane of lanesFor(selected, focus, stretch)) {
+      const laneHours = lane.hours || 1
+      let cum = 0
+      for (const t of lane.tracks) {
+        const from = Math.floor((contentWeeks * cum) / laneHours)
+        cum += areaHours(t, stretch)
+        ranges[t] = [from, Math.min(contentWeeks, Math.max(from + 1, Math.floor((contentWeeks * cum) / laneHours)))]
+      }
+    }
+  }
 
   for (const track of selected) {
     const mods = modulesFor(track, stretch)
@@ -669,7 +689,7 @@ export function buildPlan(planDays = 90, tracks = DEFAULT_TRACKS, stretch = fals
     return { n: i + 1, name, fromDay, toDay, weeks: ws.map((w) => w.n), goals }
   })
 
-  const plan = { days, totalWeeks, weeks, phases, phaseOf, firstWeek, tracks: selected, sequence, ranges }
+  const plan = { days, totalWeeks, weeks, phases, phaseOf, firstWeek, tracks: selected, sequence, focus, ranges }
   cache.set(key, plan)
   return plan
 }
@@ -691,7 +711,9 @@ function lastWeekOf(i, M, W) {
   return 1
 }
 
-export const planFor = (profile) => buildPlan(profile?.planDays, profile?.tracks || DEFAULT_TRACKS, !!profile?.dsaStretch, profile?.order === 'sequence')
+/** How many areas you work on at the same time (only meaningful when order is 'sequence'). */
+export const focusOf = (profile) => Math.max(1, Math.min(3, Number(profile?.focus) || 1))
+export const planFor = (profile) => buildPlan(profile?.planDays, profile?.tracks || DEFAULT_TRACKS, !!profile?.dsaStretch, profile?.order === 'sequence', focusOf(profile))
 
 // ---------------------------------------------------------------------------
 // Load check: does the content fit the time you have?
@@ -707,6 +729,7 @@ export function planLoad(profile) {
   const tracks = AREA_IDS.filter((t) => (profile?.tracks || DEFAULT_TRACKS).includes(t))
   const weekly = profile?.weeklyHours || DEFAULT_WEEKLY_HOURS
   const oneAtATime = profile?.order === 'sequence'
+  const focus = focusOf(profile)
   const days = clampDays(profile?.planDays)
   const hasDsa = tracks.includes('dsa')
   const others = tracks.filter((t) => t !== 'dsa')
@@ -715,7 +738,10 @@ export function planLoad(profile) {
   const dsaHours = hasDsa ? areaHours('dsa', stretch) : 0
   const otherHours = others.reduce((s, t) => s + areaHours(t), 0)
   // One area at a time: all study time goes to the current area, so the total is what matters.
-  const weeksNeeded = oneAtATime ? (dsaHours + otherHours) / weekly : Math.max(
+  // With k areas at a time, each lane gets 1/k of your hours; the busiest lane sets the length.
+  const weeksNeeded = oneAtATime
+    ? Math.max(...lanesFor((profile?.tracks || DEFAULT_TRACKS).filter((t) => tracks.includes(t)), focus, stretch).map((l) => l.hours)) / (weekly / Math.min(focus, tracks.length || 1))
+    : Math.max(
     dsaShare ? dsaHours / (weekly * dsaShare) : 0,
     others.length ? otherHours / (weekly * (1 - dsaShare)) : 0,
   )
@@ -727,11 +753,11 @@ export function planLoad(profile) {
   const status = ratio <= 1.05 ? 'fits' : ratio <= 1.3 ? 'tight' : 'overloaded'
   const perArea = tracks.map((t) => {
     const h = areaHours(t, stretch)
-    const share = oneAtATime ? 1 : t === 'dsa' ? dsaShare : (1 - dsaShare) * (h / (otherHours || 1))
+    const share = oneAtATime ? 1 / Math.min(focus, tracks.length || 1) : t === 'dsa' ? dsaShare : (1 - dsaShare) * (h / (otherHours || 1))
     return { track: t, hours: h, weeklyHours: +(weekly * share).toFixed(1), weeks: +(h / (weekly * (share || 1))).toFixed(1) }
   })
   const finishDate = (start) => { const d = new Date(start || Date.now()); d.setDate(d.getDate() + neededDays); return d }
-  return { tracks, weekly, days, contentHours, availableHours, neededDays, recommendedDays, ratio, status, perArea, oneAtATime, finishDate }
+  return { tracks, weekly, days, contentHours, availableHours, neededDays, recommendedDays, ratio, status, perArea, oneAtATime, focus, finishDate }
 }
 
 // ---------------------------------------------------------------------------
@@ -766,7 +792,7 @@ export function positionFor(profile, moduleDone = {}, day = 1) {
       mods.forEach((m, i) => refsOf(m).forEach((r) => { where[r] = { t, i } }))
     }
     const remaining = tracks.filter((t) => cur[t] >= 0)
-    const active = sequence ? remaining.slice(0, 1) : remaining
+    const active = sequence ? remaining.slice(0, focusOf(profile)) : remaining
     const current = Object.fromEntries(tracks.map((t) => [t, active.includes(t) ? [{ module: modulesFor(t, stretch)[cur[t]], part: 1, parts: 1 }] : []]))
     const status = (id) => {
       const w = where[id]
@@ -775,10 +801,10 @@ export function positionFor(profile, moduleDone = {}, day = 1) {
       return w.i === cur[w.t] && active.includes(w.t) ? 'now' : 'later'
     }
     const weekOf = (id) => ({ done: 0, now: 1, later: 999 }[status(id)])
-    return { pace: 'self', sequence, tracks, active, current, week: 1, weekOf, status, done, total, finished: !remaining.length, day }
+    return { pace: 'self', sequence, focus: focusOf(profile), tracks, active, current, week: 1, weekOf, status, done, total, finished: !remaining.length, day }
   }
 
-  const plan = buildPlan(profile?.planDays, raw, stretch, sequence)
+  const plan = buildPlan(profile?.planDays, raw, stretch, sequence, focusOf(profile))
   const week = Math.min(plan.totalWeeks, Math.max(1, Math.ceil(day / 7)))
   const items = plan.weeks[week - 1]?.items || {}
   const active = plan.tracks.filter((t) => (items[t] || []).length)
@@ -791,7 +817,7 @@ export function positionFor(profile, moduleDone = {}, day = 1) {
   let total = 0
   let done = 0
   for (const t of plan.tracks) for (const m of modulesFor(t, stretch)) { total++; if (moduleDone[m.id]) done++ }
-  return { pace: 'calendar', sequence, tracks: plan.tracks, active, current, week, weekOf, status, done, total, finished: day > plan.days, day, plan }
+  return { pace: 'calendar', sequence, focus: focusOf(profile), tracks: plan.tracks, active, current, week, weekOf, status, done, total, finished: day > plan.days, day, plan }
 }
 
 /** Short label for when a module / pattern / design / milestone happens, in either pacing mode. */

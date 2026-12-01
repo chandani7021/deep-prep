@@ -251,7 +251,7 @@ function FocusNow({ pos, go }) {
     <section className="panel">
       <div className="panel-head">
         <h2>{pos.pace === 'self' ? 'Your focus now' : `Week ${pos.week} focus`}</h2>
-        <button className="btn sm ghost" onClick={() => go('roadmap')}>{pos.sequence || pos.pace === 'self' ? 'My path' : 'Roadmap'}</button>
+        <button className="btn sm ghost" onClick={() => go('roadmap')}>{pos.sequence || pos.pace === 'self' ? 'Change / my path' : 'Roadmap'}</button>
       </div>
       {!pos.active.length && <p className="small">Every module in your path is done. Practise interviews and run the Readiness check.</p>}
       {pos.active.map((k) => {

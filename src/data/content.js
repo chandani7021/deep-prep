@@ -118,7 +118,10 @@ export const tasksForDay = (date, active = ['dsa', 'sd', 'ai', 'ops', 'product',
     const per = has('dsa') ? 2 : 3
     const seq = weekSlots(others, per * 5)
     const today = seq.slice((d - 1) * per, d * per)
-    const blocks = today.map((t, i) => ({ id: today.indexOf(t) === i ? t : `${t}-${i}`, track: t, ...STUDY_BLOCKS[t] }))
+    // A second block for the same area in one day becomes its hands-on practice, not a repeat.
+    const blocks = today.map((t, i) => (today.indexOf(t) === i
+      ? { id: t, track: t, ...STUDY_BLOCKS[t] }
+      : { id: `${t}-practice`, track: t, label: `${AREA_NAMES[t]}: hands-on practice`, detail: 'Do the practice task from this week’s module.', xp: 30, mins: 45 }))
     list = [...(has('dsa') ? [DSA_TASK] : []), ...blocks, ...(has('dsa') ? [TALK_TASK] : [keepFresh].filter(Boolean))]
   }
   return factor === 1 ? list : list.map((t) => scale(t, factor))

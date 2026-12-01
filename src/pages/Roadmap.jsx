@@ -28,21 +28,71 @@ export default function Roadmap({ go }) {
   return <CalendarRoadmap pos={pos} go={go} />
 }
 
+/**
+ * "How many areas at a time": 1, 2, 3 (a path, done in that many lanes) or All (every area each week).
+ * Changes apply to the running plan: progress, done modules and the start date are kept.
+ */
+export function FocusControl() {
+  const { state, act, toast } = useStore()
+  const p = state.profile
+  const value = p.order === 'sequence' ? Math.max(1, Math.min(3, Number(p.focus) || 1)) : 'all'
+  const set = (v) => {
+    act((s) => {
+      if (v === 'all') { s.profile.order = 'mixed'; return }
+      if (s.profile.order !== 'sequence') s.profile.tracks = orderTracks(s.profile.tracks)
+      s.profile.order = 'sequence'
+      s.profile.focus = v
+    })
+    toast(v === 'all' ? 'Now working on every area each week' : `Now working on ${v} area${v === 1 ? '' : 's'} at a time. Your progress is kept.`)
+  }
+  return (
+    <div className="seg" role="group" aria-label="Areas at a time">
+      {[1, 2, 3].map((n) => <button key={n} aria-pressed={value === n} onClick={() => set(n)} disabled={n > p.tracks.length}>{n} at a time</button>)}
+      <button aria-pressed={value === 'all'} onClick={() => set('all')}>All</button>
+    </div>
+  )
+}
+
 /** Areas in order, each with its modules: done, current, or up next. */
 function PathView({ pos }) {
-  const { state } = useStore()
+  const { state, act, toast } = useStore()
+  // Start an upcoming area now: it moves up to sit right after the areas you are on,
+  // and you work on one more area at a time (up to 3; at 3 it takes the last slot).
+  const startNow = (t) => act((s) => {
+    const order = s.profile.tracks.filter((x) => x !== t)
+    const lastActive = Math.max(...pos.active.map((a) => order.indexOf(a)), -1)
+    const focus = Math.max(1, Math.min(3, Number(s.profile.focus) || 1))
+    const at = focus < 3 ? lastActive + 1 : Math.max(0, order.indexOf(pos.active[pos.active.length - 1]))
+    s.profile.tracks = [...order.slice(0, at), t, ...order.slice(at)]
+    if (focus < 3) s.profile.focus = focus + 1
+    s.profile.order = 'sequence'
+  })
+  // Pause an active area: it moves to just after the other active areas, and you work on one fewer.
+  const pause = (t) => act((s) => {
+    const others = pos.active.filter((a) => a !== t)
+    const order = s.profile.tracks.filter((x) => x !== t)
+    const lastOther = Math.max(...others.map((a) => order.indexOf(a)), -1)
+    s.profile.tracks = [...order.slice(0, lastOther + 1), t, ...order.slice(lastOther + 1)]
+    s.profile.focus = Math.max(1, (Number(s.profile.focus) || 1) - 1)
+  })
   const weekly = state.profile.weeklyHours || 22
   const stretch = !!state.profile.dsaStretch
   return (
     <section className="panel">
-      <div className="panel-head"><div><h2>{pos.sequence ? 'Your path, one area at a time' : 'Your areas'}</h2><p className="muted small">{pos.sequence ? 'You work on the area marked “Now”. When its modules are done, the next area starts. Finished areas stay fresh with short reviews.' : 'You work on every area in parallel, one module each.'}</p></div></div>
+      <div className="panel-head">
+        <div>
+          <h2>{!pos.sequence ? 'Your areas' : pos.focus > 1 ? `Your path, ${pos.focus} areas at a time` : 'Your path, one area at a time'}</h2>
+          <p className="muted small">{pos.sequence ? `You work on the area${pos.active.length > 1 ? 's' : ''} marked “Now”. When one is done, the next in line starts. Change how many you take on at once any time; your progress is kept.` : 'You work on every area in parallel, one module each.'}</p>
+        </div>
+        <FocusControl />
+      </div>
       <ol className="path">
         {pos.tracks.map((t, i) => {
           const mods = modulesFor(t, stretch)
           const doneN = mods.filter((m) => state.moduleDone?.[m.id]).length
           const now = pos.active.includes(t)
           const finished = doneN === mods.length
-          const weeks = Math.max(1, Math.round(areaHours(t, stretch) / (pos.sequence ? weekly : Math.max(1, weekly / pos.tracks.length))))
+          const weeks = Math.max(1, Math.round(areaHours(t, stretch) / Math.max(1, weekly / (pos.sequence ? Math.min(pos.focus || 1, pos.tracks.length) : pos.tracks.length))))
           return (
             <li key={t} className={`stage ${now ? 'now' : ''} ${finished ? 'finished' : ''}`}>
               <details open={now}>
@@ -54,6 +104,8 @@ function PathView({ pos }) {
                   </span>
                   {now && <span className="chip must">Now</span>}
                   {finished && <span className="chip easy">Done</span>}
+                  {pos.sequence && !now && !finished && <button type="button" className="btn sm" onClick={(e) => { e.preventDefault(); startNow(t); toast(`Started ${TRACKS[t].name} now`) }}>Work on this now</button>}
+                  {pos.sequence && now && pos.active.length > 1 && <button type="button" className="btn sm ghost" onClick={(e) => { e.preventDefault(); pause(t); toast(`Paused ${TRACKS[t].name}; it is next in line`) }}>Pause</button>}
                 </summary>
                 <div className="stage-mods">
                   {mods.map((m) => {
@@ -227,7 +279,7 @@ function PlanSetup({ go }) {
     <details className="panel" open={!p.planSet}>
       <summary style={{ cursor: 'pointer' }}>
         <h2 style={{ display: 'inline' }}>Plan setup</h2>
-        <span className="muted small"> · {role ? `${role.name} · ` : ''}{self ? 'own pace' : `${p.planDays} days`} · {sequence ? 'one area at a time' : `${p.tracks.length} area${p.tracks.length === 1 ? '' : 's'} together`} · {p.weeklyHours || 22} h/week</span>
+        <span className="muted small"> · {role ? `${role.name} · ` : ''}{self ? 'own pace' : `${p.planDays} days`} · {sequence ? `${Math.min(3, p.focus || 1)} area${(p.focus || 1) > 1 ? 's' : ''} at a time` : `all ${p.tracks.length} areas each week`} · {p.weeklyHours || 22} h/week</span>
       </summary>
       <div className="plan-setup" style={{ marginTop: 14 }}>
         <div className="banner" style={{ margin: 0 }}>
@@ -238,11 +290,8 @@ function PlanSetup({ go }) {
 
         <div className="row" style={{ gap: 20, alignItems: 'flex-start' }}>
           <div>
-            <span className="label">How do you want to learn?</span>
-            <div className="seg" role="group" aria-label="Order">
-              <button aria-pressed={sequence} onClick={() => act((s) => { s.profile.order = 'sequence'; s.profile.tracks = orderTracks(s.profile.tracks) })}>One area at a time</button>
-              <button aria-pressed={!sequence} onClick={() => act((s) => { s.profile.order = 'mixed' })}>Several areas each week</button>
-            </div>
+            <span className="label">How many areas at a time?</span>
+            <FocusControl />
           </div>
           <div>
             <span className="label">Deadline?</span>
@@ -259,11 +308,11 @@ function PlanSetup({ go }) {
             </div>
           </div>
         </div>
-        <p className="small dim" style={{ marginTop: -6 }}>One area at a time + own pace is the least overwhelming: you only ever see one thing to work on. Calm view hides extra panels and pages until you need them.</p>
+        <p className="small dim" style={{ marginTop: -6 }}>1 at a time + own pace is the least overwhelming: you only ever see one thing to work on. 2–3 at a time splits your path into that many lanes that run side by side (for example DSA alongside Language → LLD → SQL). All = every area each week. Changing this updates your current plan; nothing is reset.</p>
 
         {sequence && (
           <div>
-            <span className="label">Your path (top first). Reorder if you like.</span>
+            <span className="label">Your path (top first){(p.focus || 1) > 1 ? `; the first ${p.focus} unfinished areas run at the same time` : ''}. Reorder if you like.</span>
             <ol className="path-order">
               {p.tracks.map((t, i) => (
                 <li key={t}>

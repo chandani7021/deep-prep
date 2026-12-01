@@ -31,14 +31,16 @@ export default function Start({ go }) {
   const [days, setDays] = useState(90)
   const [hours, setHours] = useState(p.weeklyHours && p.weeklyHours <= 30 ? p.weeklyHours : 12)
   const [calm, setCalm] = useState(true)
+  const [focus, setFocus] = useState(1)
 
   const rolePath = role ? role.path : ['dsa']
   const tracks = scope === 'one' ? (picked.length ? picked.slice(0, 1) : rolePath.slice(0, 1))
     : scope === 'few' ? (picked.length ? orderTracks(picked).slice(0, 3) : rolePath.slice(0, 3))
     : rolePath
   const sequence = scope !== 'all-mixed'
-  const load = planLoad({ tracks, weeklyHours: hours, order: sequence ? 'sequence' : 'mixed', planDays: days })
-  const weeksFor = (t) => Math.max(1, Math.round(areaHours(t) / (sequence ? hours : Math.max(1, hours / tracks.length))))
+  const k = scope === 'one' ? 1 : Math.min(focus, tracks.length)
+  const load = planLoad({ tracks, weeklyHours: hours, order: sequence ? 'sequence' : 'mixed', planDays: days, focus: k })
+  const weeksFor = (t) => Math.max(1, Math.round(areaHours(t) / Math.max(1, hours / (sequence ? k : tracks.length))))
 
   const finish = () => {
     act((s) => {
@@ -47,6 +49,7 @@ export default function Start({ go }) {
         language: role?.language || s.profile.language,
         tracks: [...tracks],
         order: sequence ? 'sequence' : 'mixed',
+        focus: k,
         pace,
         planDays: pace === 'self' ? load.recommendedDays : days,
         weeklyHours: hours,
@@ -97,8 +100,8 @@ export default function Start({ go }) {
           <div className="choice-list">
             {[
               ['one', 'Just one area', 'Focus on a single thing. Recommended if you feel overwhelmed or are unsure.'],
-              ['few', '2–3 areas, one after another', 'A short path. Each area gets your full attention in turn.'],
-              ['all-seq', `Everything for ${role?.name || 'my role'}, one after another`, rolePath.map((t) => TRACKS[t].name).join(' → ')],
+              ['few', '2–3 areas', 'A short path. Next, choose whether to do them one after another or at the same time.'],
+              ['all-seq', `Everything for ${role?.name || 'my role'}, as a path`, rolePath.map((t) => TRACKS[t].name).join(' → ')],
               ['all-mixed', 'Everything, mixed each week', 'Several areas every week. Best if you are experienced and have a fixed interview date.'],
             ].map(([id, title, sub]) => (
               <button key={id} type="button" className={`choice ${scope === id ? 'on' : ''}`} aria-pressed={scope === id} onClick={() => { setScope(id); setPicked([]) }}>
@@ -120,6 +123,15 @@ export default function Start({ go }) {
                   )
                 })}
               </div>
+            </div>
+          )}
+          {(scope === 'few' || scope === 'all-seq') && (
+            <div>
+              <span className="label">How many at the same time?</span>
+              <div className="seg" role="group" aria-label="Areas at a time">
+                {[1, 2, 3].map((n) => <button key={n} aria-pressed={focus === n} onClick={() => setFocus(n)}>{n === 1 ? 'One after another' : `${n} at a time`}</button>)}
+              </div>
+              <p className="small dim" style={{ marginTop: 6 }}>One after another is the calmest. 2 at a time is a good balance, for example DSA alongside your language. You can change this later without losing progress.</p>
             </div>
           )}
           <div className="row"><button className="btn" onClick={back}>Back</button><button className="btn primary" onClick={next}>Next</button></div>
@@ -176,7 +188,7 @@ export default function Start({ go }) {
             ))}
           </ol>
           <p className="small">
-            {sequence ? 'One area at a time, in this order. ' : 'All areas each week. '}
+            {!sequence ? 'All areas each week. ' : k > 1 ? `${k} areas at a time, in this order. ` : 'One area at a time, in this order. '}
             {pace === 'self'
               ? `At ${hours} h/week this takes about ${Math.ceil(load.neededDays / 7)} weeks, but there is no deadline: take longer on anything that is hard.`
               : load.status === 'fits' ? `It fits in your ${days} days at ${hours} h/week.` : `Heads up: at ${hours} h/week this needs about ${load.neededDays} days, more than your ${days}. Consider fewer areas or more time.`}

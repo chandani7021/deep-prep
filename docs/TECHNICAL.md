@@ -262,7 +262,7 @@ Most people preparing for interviews feel overwhelmed by how much there is to le
 
 | Choice | Options | Effect |
 |---|---|---|
-| How to learn (`order`) | **One area at a time** (`sequence`) · Several areas each week (`mixed`) | One at a time gives each area a block of weeks (calendar) or makes it the only active area until its modules are done (own pace). Finished areas get a 15-minute "Keep DSA fresh" review and Sunday re-solves. |
+| Areas at a time (`order`, `focus`) | **1**, 2 or 3 at a time (`sequence` with `focus` = 1–3) · All (`mixed`) | A path runs in `focus` lanes side by side (`lanesFor` gives each area to the lane with the least work, keeping order). In calendar mode each area gets a block of weeks within its lane; in own pace the first `focus` unfinished areas are active. Changing it updates the running plan in place: progress, done modules and start date are kept. On My path, **Work on this now** pulls an upcoming area in, and **Pause** sends an active one back to next in line. Finished areas get a 15-minute "Keep DSA fresh" review and Sunday re-solves. |
 | Deadline (`pace`) | **My own pace** (`self`) · Fixed number of days (`calendar`) | Own pace: you move to the next module only when you mark the current one done (`state.moduleDone`); nothing is late. Calendar: dates decide the week. |
 | View (`calm`) | **Calm** · Full | Calm hides the activity log, "Next up" and review panels on Today, and shows only Today, My path, Practice, the current area, Library and Settings in the sidebar ("More pages…" reveals the rest). |
 
